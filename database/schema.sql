@@ -1,0 +1,2 @@
+-- TECNOCONTROL: definición del esquema MySQL.
+-- TODO: agregar tablas, claves y relaciones acordadas por el equipo.
