@@ -76,8 +76,9 @@ Confirma con el equipo antes de asignar permisos o proteger ramas.
 - `feature/cloud`
 - `docs/documentacion`
 
-La matriz también contempla ramas de tarea e integración compartida en
-`develop`. Las ramas se deben crear en GitHub después de crear el repositorio.
+Las ramas listadas ya se encuentran creadas en GitHub. La rama `main`
+conserva la versión estable y `develop` se usa como rama de integración,
+de acuerdo con la matriz compartida.
 
 ## Configuración local
 
