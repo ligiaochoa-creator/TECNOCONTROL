@@ -4,6 +4,7 @@ import StatCard from './components/StatCard.jsx'
 import ClientesVehiculos from './pages/ClientesVehiculos.jsx'
 import OrdenesServicio from './pages/OrdenesServicio.jsx'
 import Usuarios from './pages/Usuarios.jsx'
+import Sidebar from './components/Sidebar.jsx'
 
 const indicadores = [
   { id: 1, title: 'Órdenes pendientes', value: 3, color: 'yellow' },
@@ -144,38 +145,11 @@ function App() {
 
   return (
     <div className="tc-app">
-      <header className="tc-navbar">
-        <h2>TECNOCONTROL</h2>
-
-        <nav aria-label="Navegación principal">
-          {[
-            { id: 'dashboard', nombre: 'Panel' },
-            { id: 'clientes', nombre: 'Clientes y Vehículos' },
-            { id: 'servicios', nombre: 'Órdenes de Servicio' },
-            { id: 'usuarios', nombre: 'Usuarios' }
-          ].map((opcion) => (
-            <button
-              key={opcion.id}
-              type="button"
-              className={`tc-nav-button ${
-                seccion === opcion.id ? 'active' : ''
-              }`}
-              aria-pressed={seccion === opcion.id}
-              onClick={() => setSeccion(opcion.id)}
-            >
-              {opcion.nombre}
-            </button>
-          ))}
-
-          <button
-            type="button"
-            className="tc-nav-button"
-            onClick={cerrarSesion}
-          >
-            Cerrar sesión
-          </button>
-        </nav>
-      </header>
+    <Sidebar
+    seccion={seccion}
+    setSeccion={setSeccion}
+    cerrarSesion={cerrarSesion}
+    />  
 
       <main>
         {seccion === 'dashboard' && <Dashboard />}

@@ -131,3 +131,104 @@ body {
     padding: 20px 12px;
   }
 }
+
+/* Estructura principal */
+.tc-app {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Menú lateral */
+.tc-sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background-color: #212529;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.tc-sidebar-brand {
+  padding: 25px 20px;
+  border-bottom: 1px solid #495057;
+}
+
+.tc-sidebar-brand h2 {
+  font-size: 21px;
+  font-weight: bold;
+  margin: 0;
+}
+
+.tc-sidebar-brand span {
+  display: block;
+  color: #adb5bd;
+  font-size: 12px;
+  margin-top: 6px;
+}
+
+.tc-sidebar-nav {
+  padding: 20px 12px;
+  flex: 1;
+}
+
+.tc-sidebar-label {
+  color: #adb5bd;
+  font-size: 11px;
+  font-weight: bold;
+  padding: 0 10px;
+  margin-bottom: 15px;
+}
+
+.tc-sidebar-button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  margin-bottom: 6px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tc-sidebar-button:hover {
+  background-color: #343a40;
+}
+
+.tc-sidebar-button.active {
+  background-color: #0d6efd;
+}
+
+.tc-sidebar-footer {
+  padding: 15px 12px;
+  border-top: 1px solid #495057;
+}
+
+/* Área de contenido */
+.tc-app main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Adaptación a pantallas pequeñas */
+@media (max-width: 768px) {
+  .tc-app {
+    flex-direction: column;
+  }
+
+  .tc-sidebar {
+    width: 100%;
+    min-height: auto;
+  }
+
+  .tc-sidebar-nav {
+    padding: 10px 12px;
+  }
+
+  .tc-sidebar-footer {
+    padding: 10px 12px;
+  }
+}
