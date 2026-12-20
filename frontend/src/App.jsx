@@ -1,47 +1,11 @@
 ﻿import { useState } from 'react'
 import './App.css'
-import StatCard from './components/StatCard.jsx'
+
+import Sidebar from './components/Sidebar.jsx'
+import Dashboard from './pages/Dashboard.jsx'
 import ClientesVehiculos from './pages/ClientesVehiculos.jsx'
 import OrdenesServicio from './pages/OrdenesServicio.jsx'
 import Usuarios from './pages/Usuarios.jsx'
-import Sidebar from './components/Sidebar.jsx'
-
-const indicadores = [
-  { id: 1, title: 'Órdenes pendientes', value: 3, color: 'yellow' },
-  { id: 2, title: 'En proceso', value: 4, color: 'blue' },
-  { id: 3, title: 'Finalizadas hoy', value: 2, color: 'green' },
-  { id: 4, title: 'Clientes registrados', value: 12, color: '' },
-  { id: 5, title: 'Técnicos activos', value: 3, color: 'green' }
-]
-
-function Dashboard() {
-  return (
-    <div className="dashboard">
-      <h1>Dashboard del taller</h1>
-      <p className="subtitle">
-        Resumen general de actividad en Tecnocontrol
-      </p>
-
-      <section className="cards">
-        {indicadores.map((indicador) => (
-          <StatCard
-            key={indicador.id}
-            title={indicador.title}
-            value={indicador.value}
-            color={indicador.color}
-          />
-        ))}
-      </section>
-
-      <section className="activity">
-        <h2>Actividad reciente</h2>
-        <p>Orden #001 · Chevrolet Spark</p>
-        <p>Orden #002 · Mazda 3</p>
-        <p>Orden #003 · Renault Logan</p>
-      </section>
-    </div>
-  )
-}
 
 function App() {
   const [autenticado, setAutenticado] = useState(false)
@@ -51,6 +15,7 @@ function App() {
   const [mensajeError, setMensajeError] = useState('')
   const [seccion, setSeccion] = useState('dashboard')
 
+  // Gestionar inicio de sesión.
   function manejarIngreso(evento) {
     evento.preventDefault()
 
@@ -64,17 +29,22 @@ function App() {
     setAutenticado(true)
   }
 
+  // Cerrar sesión.
   function cerrarSesion() {
     setAutenticado(false)
     setContrasena('')
     setMensajeError('')
   }
 
+  // Pantalla de inicio de sesión.
   if (!autenticado) {
     return (
       <div className="min-vh-100 bg-light d-flex align-items-center justify-content-center p-3">
+
         <div className="card shadow-sm w-100" style={{ maxWidth: '420px' }}>
+
           <div className="card-body p-4">
+
             <h1 className="h4 fw-bold mb-1 text-center">
               TECNOCONTROL
             </h1>
@@ -90,10 +60,12 @@ function App() {
             )}
 
             <form onSubmit={manejarIngreso}>
+
               <div className="mb-3">
                 <label htmlFor="correo" className="form-label">
                   Correo electrónico
                 </label>
+
                 <input
                   id="correo"
                   type="email"
@@ -108,6 +80,7 @@ function App() {
                 <label htmlFor="contrasena" className="form-label">
                   Contraseña
                 </label>
+
                 <input
                   id="contrasena"
                   type="password"
@@ -122,6 +95,7 @@ function App() {
                 <label htmlFor="rolAcceso" className="form-label">
                   Rol de acceso (simulación frontend)
                 </label>
+
                 <select
                   id="rolAcceso"
                   className="form-select"
@@ -136,6 +110,7 @@ function App() {
               <button type="submit" className="btn btn-primary w-100">
                 Iniciar sesión
               </button>
+
             </form>
           </div>
         </div>
@@ -143,16 +118,23 @@ function App() {
     )
   }
 
+  // Aplicación principal.
   return (
     <div className="tc-app">
-    <Sidebar
-    seccion={seccion}
-    setSeccion={setSeccion}
-    cerrarSesion={cerrarSesion}
-    />  
+
+      <Sidebar
+        seccion={seccion}
+        setSeccion={setSeccion}
+        cerrarSesion={cerrarSesion}
+        correo={correo}
+        rolActual={rolSesion}
+      />
 
       <main>
-        {seccion === 'dashboard' && <Dashboard />}
+
+        {seccion === 'dashboard' && (
+          <Dashboard />
+        )}
 
         {seccion === 'clientes' && (
           <div className="container py-4">
@@ -171,6 +153,7 @@ function App() {
             <Usuarios rolActual={rolSesion} />
           </div>
         )}
+
       </main>
     </div>
   )
