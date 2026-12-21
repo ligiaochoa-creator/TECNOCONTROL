@@ -1,5 +1,11 @@
 import { useState } from 'react';
 
+const COLORES_ESTADO = {
+  'Pendiente': { backgroundColor: '#f59e0b', color: '#212529' },
+  'En proceso': { backgroundColor: '#8b5cf6', color: '#ffffff' },
+  'Finalizada': { backgroundColor: '#16a34a', color: '#ffffff' },
+};
+
 function OrdenesServicio() {
   const [ordenes, setOrdenes] = useState([
     {
@@ -38,9 +44,17 @@ function OrdenesServicio() {
     setEstado('Pendiente');
   }
 
+  function cambiarEstado(id, nuevoEstado) {
+    setOrdenes(
+      ordenes.map((orden) =>
+        orden.id === id ? { ...orden, estado: nuevoEstado } : orden
+      )
+    );
+  }
+
   return (
     <div className="row g-4">
-      <div className="col-lg-5">
+     <div className="col-12 col-xl-4">
         <div className="card shadow-sm">
           <div className="card-body">
             <h2 className="h5 mb-3">Nueva orden de servicio</h2>
@@ -112,7 +126,7 @@ function OrdenesServicio() {
         </div>
       </div>
 
-      <div className="col-lg-7">
+      <div className="col-12 col-xl-8">
         <div className="card shadow-sm">
           <div className="card-body">
             <h2 className="h5 mb-3">Órdenes registradas ({ordenes.length})</h2>
@@ -125,6 +139,7 @@ function OrdenesServicio() {
                     <th>Cliente</th>
                     <th>Diagnóstico</th>
                     <th>Estado</th>
+                    <th>Actualizar estado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -134,8 +149,18 @@ function OrdenesServicio() {
                       <td>{orden.cliente}</td>
                       <td>{orden.diagnostico}</td>
                       <td>
-                        <span className="badge bg-secondary">{orden.estado}</span>
+                        <span className="badge"style={COLORES_ESTADO[orden.estado] || 
+                          { backgroundColor: '#64748b', color: '#ffffff' }}>{orden.estado}
+                        </span>
                       </td>
+                      <td><select className="form-select form-select-sm"
+                            value={orden.estado}
+                            onChange={(e) => cambiarEstado(orden.id, e.target.value)}>
+                            <option value="Pendiente">Pendiente</option>
+                            <option value="En proceso">En proceso</option>
+                            <option value="Finalizada">Finalizada</option>
+                          </select>
+                        </td>
                     </tr>
                   ))}
                 </tbody>
