@@ -11,6 +11,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   margin-bottom: 28px;
 }
 
@@ -41,6 +42,12 @@
   border: 1px solid #e2e8f0;
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
   overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.indicador-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
 }
 
 .indicador-linea {
@@ -49,6 +56,7 @@
   height: 4px;
   border-radius: 5px;
   margin-bottom: 18px;
+  background: var(--linea-color, #2563eb);
 }
 
 .indicador-card p {
@@ -62,6 +70,7 @@
   font-weight: 700;
   margin: 0;
   color: #172554;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard-graficos {
@@ -87,7 +96,7 @@
 
 @media (max-width: 1200px) {
   .dashboard-indicadores {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -96,14 +105,19 @@
     padding: 20px 14px;
   }
 
+  .dashboard-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   .dashboard-indicadores {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 }
 
 @media (max-width: 480px) {
   .dashboard-indicadores {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

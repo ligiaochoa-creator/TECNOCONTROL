@@ -16,13 +16,25 @@ function Sidebar({
   correo,
   rolActual
 }) {
+  const rolNormalizado = (rolActual || '').trim().toLowerCase();
+  const esAdministrador = rolNormalizado === 'administrador';
 
   const opciones = [
     { id: 'dashboard', nombre: 'Panel principal', icono: LayoutDashboard },
     { id: 'clientes', nombre: 'Clientes y vehículos', icono: CarFront },
     { id: 'servicios', nombre: 'Órdenes de servicio', icono: ClipboardList },
-    { id: 'usuarios', nombre: 'Usuarios', icono: Users }
+    ...(esAdministrador
+      ? [{ id: 'usuarios', nombre: 'Usuarios', icono: Users }]
+      : [])
   ];
+
+  function manejarNavegacion(id) {
+    if (id === 'usuarios' && !esAdministrador) {
+      setSeccion('dashboard');
+      return;
+    }
+    setSeccion(id);
+  }
 
   return (
     <aside className="tc-sidebar">
@@ -52,7 +64,7 @@ function Sidebar({
               type="button"
               className={`tc-sidebar-button ${activo ? 'active' : ''}`}
               aria-current={activo ? 'page' : undefined}
-              onClick={() => setSeccion(opcion.id)}
+              onClick={() => manejarNavegacion(opcion.id)}
             >
               <Icono size={19} strokeWidth={1.9} />
               <span>{opcion.nombre}</span>

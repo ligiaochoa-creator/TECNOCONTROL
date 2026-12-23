@@ -1,7 +1,9 @@
 
 /* Configuración general de la aplicación */
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 

@@ -1,44 +1,45 @@
 const express = require('express');
-const pool = require('./config/db');
-const app = express();
-const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
 const cors = require('cors');
+const pool = require('./config/db');
+const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
+const authRoutes = require('./modules/auth/auth.routes');
+const { requireAuth, requireRole } = require('./middlewares/auth');
+const usuariosRoutes = require('./modules/usuarios/usuarios.routes');
+const ordenesServicioRoutes = require('./modules/ordenes-servicio/ordenes-servicio.routes');
 
-// Middleware para habilitar solicitudes HTTP desde el frontend,
-// permitiendo la comunicación entre React y el backend.
+const app = express();
+
 app.use(cors());
-
-// Middleware para recibir y procesar datos JSON.
 app.use(express.json());
 
-// Rutas del módulo Dashboard.
-app.use('/api/dashboard', dashboardRoutes);
-
-// Ruta inicial para comprobar que la API funciona.
+// Rutas públicas
 app.get('/api/health', (req, res) => {
     res.status(200).json({
         status: 'OK',
         message: 'API de TECNOCONTROL funcionando correctamente'
     });
 });
-// Ruta para verificar la conexión con MySQL.
-app.get('/api/db-status', async (req, res) => {
+
+app.use('/api/auth', authRoutes);
+
+// A partir de aquí, TODO requiere usuario autenticado y ACTIVO
+app.use('/api', requireAuth);
+
+// Rutas protegidas
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/usuarios', usuariosRoutes);
+app.use('/api/ordenes', ordenesServicioRoutes);
+
+// Recomendado: restringir diagnóstico de BD a Administrador
+app.get('/api/db-status', requireRole('Administrador'), async (req, res) => {
     try {
         await pool.query('SELECT 1');
-
-        res.status(200).json({
-            status: 'OK',
-            database: 'connected'
-        });
-
+        res.status(200).json({ status: 'OK', database: 'connected' });
     } catch (error) {
         console.error('Error de conexión con MySQL:', error.message);
-
-        res.status(500).json({
-            status: 'ERROR',
-            database: 'disconnected'
-        });
+        res.status(500).json({ status: 'ERROR', database: 'disconnected' });
     }
 });
+
 module.exports = app;
 
