@@ -1,10 +1,28 @@
 import { useState } from 'react';
 
+const ESTADOS = [
+  { valor: 'REGISTRADA', etiqueta: 'Registrada' },
+  { valor: 'EN_DIAGNOSTICO', etiqueta: 'En diagnóstico' },
+  { valor: 'EN_REPARACION', etiqueta: 'En reparación' },
+  { valor: 'PENDIENTE_DE_REPUESTOS', etiqueta: 'Pendiente de repuestos' },
+  { valor: 'FINALIZADA', etiqueta: 'Finalizada' },
+  { valor: 'ENTREGADA', etiqueta: 'Entregada' },
+  { valor: 'ANULADA', etiqueta: 'Anulada' },
+];
+
 const COLORES_ESTADO = {
-  'Pendiente': { backgroundColor: '#f59e0b', color: '#212529' },
-  'En proceso': { backgroundColor: '#8b5cf6', color: '#ffffff' },
-  'Finalizada': { backgroundColor: '#16a34a', color: '#ffffff' },
+  REGISTRADA: { backgroundColor: '#1534e4', color: '#ffffff' },
+  EN_DIAGNOSTICO: { backgroundColor: '#0891b2', color: '#ffffff' },
+  EN_REPARACION: { backgroundColor: '#9d25ad', color: '#ffffff' },
+  PENDIENTE_DE_REPUESTOS: { backgroundColor: '#f59e0b', color: '#212529' },
+  FINALIZADA: { backgroundColor: '#16a34a', color: '#ffffff' },
+  ENTREGADA: { backgroundColor: '#ff06a4', color: '#ffffff' },
+  ANULADA: { backgroundColor: '#dc2626', color: '#ffffff' },
 };
+
+function hoy() {
+  return new Date().toLocaleDateString('en-CA');
+}
 
 function OrdenesServicio() {
   const [ordenes, setOrdenes] = useState([
@@ -12,15 +30,18 @@ function OrdenesServicio() {
       id: 1,
       placa: 'ABC-123',
       cliente: 'Carlos Pérez',
+      fechaIngreso: '2026-12-20',
       diagnostico: 'Cambio de aceite y revisión de frenos',
-      estado: 'En proceso',
+      repuestosAportados: 'Aceite',
+      estado: 'REGISTRADA',
     },
   ]);
 
   const [placa, setPlaca] = useState('');
   const [cliente, setCliente] = useState('');
   const [diagnostico, setDiagnostico] = useState('');
-  const [estado, setEstado] = useState('Pendiente');
+  const [fechaIngreso, setFechaIngreso] = useState(hoy());
+  const [repuestosAportados, setRepuestosAportados] = useState('');
 
   function agregarOrden(evento) {
     evento.preventDefault();
@@ -34,14 +55,17 @@ function OrdenesServicio() {
       placa: placa.trim().toUpperCase(),
       cliente: cliente.trim(),
       diagnostico: diagnostico.trim(),
-      estado,
+      repuestosAportados: repuestosAportados.trim(),
+      fechaIngreso,
+      estado: 'REGISTRADA',
     };
 
     setOrdenes([nuevaOrden, ...ordenes]);
     setPlaca('');
     setCliente('');
     setDiagnostico('');
-    setEstado('Pendiente');
+    setFechaIngreso(hoy());
+    setRepuestosAportados('');
   }
 
   function cambiarEstado(id, nuevoEstado) {
@@ -89,6 +113,20 @@ function OrdenesServicio() {
               </div>
 
               <div className="mb-3">
+                <label htmlFor="fechaIngreso" className="form-label">
+                  Fecha de ingreso
+                </label>
+                <input
+                  id="fechaIngreso"
+                  type="date"
+                  className="form-control"
+                  value={fechaIngreso}
+                  onChange={(e) => setFechaIngreso(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="mb-3">
                 <label htmlFor="diagnostico" className="form-label">
                   Diagnóstico o trabajo solicitado
                 </label>
@@ -102,22 +140,20 @@ function OrdenesServicio() {
                 />
               </div>
 
-              <div className="mb-3">
-                <label htmlFor="estado" className="form-label">
-                  Estado
+               <div className="mb-3">
+                <label htmlFor="repuestosAportados" className="form-label">
+                  Repuestos aportados por el cliente (opcional)
                 </label>
-                <select
-                  id="estado"
-                  className="form-select"
-                  value={estado}
-                  onChange={(e) => setEstado(e.target.value)}
-                >
-                  <option value="Pendiente">Pendiente</option>
-                  <option value="En proceso">En proceso</option>
-                  <option value="Finalizada">Finalizada</option>
-                </select>
+                <textarea
+                  id="repuestosAportados"
+                  rows="2"
+                  className="form-control"
+                  placeholder="Ej. Filtro de aceite, pastillas de freno..."
+                  value={repuestosAportados}
+                  onChange={(e) => setRepuestosAportados(e.target.value)}
+                />
               </div>
-
+    
               <button type="submit" className="btn btn-primary w-100">
                 Guardar orden
               </button>
@@ -137,9 +173,10 @@ function OrdenesServicio() {
                   <tr>
                     <th>Placa</th>
                     <th>Cliente</th>
-                    <th>Diagnóstico</th>
+                    <th>Ingreso</th>
                     <th>Estado</th>
                     <th>Actualizar estado</th>
+                    <th>Diagnóstico</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -147,18 +184,26 @@ function OrdenesServicio() {
                     <tr key={orden.id}>
                       <td className="fw-semibold">{orden.placa}</td>
                       <td>{orden.cliente}</td>
-                      <td>{orden.diagnostico}</td>
+                      <td>{orden.fechaIngreso}</td>
+                      <td>{orden.diagnostico}
+                        {orden.repuestosAportados && (
+                          <div className="small text-muted">Repuestos: {orden.repuestosAportados}
+                          </div>
+                        )}
+                      </td>
                       <td>
-                        <span className="badge"style={COLORES_ESTADO[orden.estado] || 
-                          { backgroundColor: '#64748b', color: '#ffffff' }}>{orden.estado}
+                        <span
+                          className="badge"
+                          style={COLORES_ESTADO[orden.estado] || { backgroundColor: '#64748b', color: '#ffffff' }}>
+                                    {ESTADOS.find((est) => est.valor === orden.estado)?.etiqueta || orden.estado}
                         </span>
                       </td>
                       <td><select className="form-select form-select-sm"
                             value={orden.estado}
                             onChange={(e) => cambiarEstado(orden.id, e.target.value)}>
-                            <option value="Pendiente">Pendiente</option>
-                            <option value="En proceso">En proceso</option>
-                            <option value="Finalizada">Finalizada</option>
+                            {ESTADOS.map((est) => (
+                            <option key={est.valor} value={est.valor}>
+                            {est.etiqueta}</option>))}
                           </select>
                         </td>
                     </tr>
