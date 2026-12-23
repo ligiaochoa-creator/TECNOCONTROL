@@ -33,6 +33,8 @@ function OrdenesServicio() {
       fechaIngreso: '2026-12-20',
       diagnostico: 'Cambio de aceite y revisión de frenos',
       repuestosAportados: 'Aceite',
+      valorManoObra: 20000,
+      observaciones: 'El cliente recoge el vehículo en la tarde',
       estado: 'REGISTRADA',
     },
   ]);
@@ -42,6 +44,8 @@ function OrdenesServicio() {
   const [diagnostico, setDiagnostico] = useState('');
   const [fechaIngreso, setFechaIngreso] = useState(hoy());
   const [repuestosAportados, setRepuestosAportados] = useState('');
+  const [valorManoObra, setValorManoObra] = useState('');
+  const [observaciones, setObservaciones] = useState('');
 
   function agregarOrden(evento) {
     evento.preventDefault();
@@ -56,6 +60,8 @@ function OrdenesServicio() {
       cliente: cliente.trim(),
       diagnostico: diagnostico.trim(),
       repuestosAportados: repuestosAportados.trim(),
+      valorManoObra: valorManoObra === '' ? null : Number(valorManoObra),
+      observaciones: observaciones.trim(),
       fechaIngreso,
       estado: 'REGISTRADA',
     };
@@ -66,6 +72,8 @@ function OrdenesServicio() {
     setDiagnostico('');
     setFechaIngreso(hoy());
     setRepuestosAportados('');
+    setValorManoObra('');
+    setObservaciones('');
   }
 
   function cambiarEstado(id, nuevoEstado) {
@@ -78,11 +86,10 @@ function OrdenesServicio() {
 
   return (
     <div className="row g-4">
-     <div className="col-12 col-xl-4">
+     <div className="col-12 col-lg-8 col-xl-8 mx-auto">
         <div className="card shadow-sm">
           <div className="card-body">
-            <h2 className="h5 mb-3">Nueva orden de servicio</h2>
-
+            <h2 className="h4 mb-3 text-center fw-semibold">Nueva orden de servicio</h2>
             <form onSubmit={agregarOrden}>
               <div className="mb-3">
                 <label htmlFor="placa" className="form-label">
@@ -153,6 +160,37 @@ function OrdenesServicio() {
                   onChange={(e) => setRepuestosAportados(e.target.value)}
                 />
               </div>
+
+              <div className="mb-3">
+                <label htmlFor="valorManoObra" className="form-label">
+                  Valor de mano de obra (opcional)
+                </label>
+                <input
+                  id="valorManoObra"
+                  type="text"
+                  inputMode="numeric"
+                  className="form-control"
+                  placeholder="Ej. 80.000"
+                  value={
+                    valorManoObra === '' ? '' : Number(valorManoObra).toLocaleString('es-CO')
+                  }
+                  onChange={(e) => setValorManoObra(e.target.value.replace(/\D/g, ''))}
+                />
+              </div>
+
+              <div className="mb-3">
+                <label htmlFor="observaciones" className="form-label">
+                  Observaciones (opcional)
+                </label>
+                <textarea
+                  id="observaciones"
+                  rows="2"
+                  className="form-control"
+                  placeholder="Detalles adicionales sobre la orden..."
+                  value={observaciones}
+                  onChange={(e) => setObservaciones(e.target.value)}
+                />
+              </div>
     
               <button type="submit" className="btn btn-primary w-100">
                 Guardar orden
@@ -162,7 +200,7 @@ function OrdenesServicio() {
         </div>
       </div>
 
-      <div className="col-12 col-xl-8">
+      <div className="col-12">
         <div className="card shadow-sm">
           <div className="card-body">
             <h2 className="h5 mb-3">Órdenes registradas ({ordenes.length})</h2>
@@ -174,9 +212,9 @@ function OrdenesServicio() {
                     <th>Placa</th>
                     <th>Cliente</th>
                     <th>Ingreso</th>
+                    <th>Diagnóstico</th>
                     <th>Estado</th>
                     <th>Actualizar estado</th>
-                    <th>Diagnóstico</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -188,6 +226,19 @@ function OrdenesServicio() {
                       <td>{orden.diagnostico}
                         {orden.repuestosAportados && (
                           <div className="small text-muted">Repuestos: {orden.repuestosAportados}
+                          </div>
+                        )}
+                        {orden.valorManoObra != null && (
+                          <div className="small text-muted mt-2">
+                            Mano de obra:{' '}
+                            <span className="fs-6 fw-semibold text-dark">
+                                ${orden.valorManoObra.toLocaleString('es-CO')}
+                            </span>
+                          </div>
+                        )}
+                        {orden.observaciones && (
+                          <div className="small text-muted fst-italic mt-2">
+                            Obs.: {orden.observaciones}
                           </div>
                         )}
                       </td>
