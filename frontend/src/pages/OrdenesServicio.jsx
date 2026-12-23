@@ -20,6 +20,8 @@ const COLORES_ESTADO = {
   ANULADA: { backgroundColor: '#dc2626', color: '#ffffff' },
 };
 
+const TECNICOS = ['Carlos Ruiz', 'Andres Soto', 'Luis Gómez']; // Lista temporal: más adelante saldrá del módulo de Usuarios.
+
 function hoy() {
   return new Date().toLocaleDateString('en-CA');
 }
@@ -35,6 +37,7 @@ function OrdenesServicio() {
       repuestosAportados: 'Aceite',
       valorManoObra: 20000,
       observaciones: 'El cliente recoge el vehículo en la tarde',
+      tecnico: 'Carlos Ruiz',
       estado: 'REGISTRADA',
     },
   ]);
@@ -46,6 +49,7 @@ function OrdenesServicio() {
   const [repuestosAportados, setRepuestosAportados] = useState('');
   const [valorManoObra, setValorManoObra] = useState('');
   const [observaciones, setObservaciones] = useState('');
+  const [tecnico, setTecnico] = useState('');
 
   function agregarOrden(evento) {
     evento.preventDefault();
@@ -62,6 +66,7 @@ function OrdenesServicio() {
       repuestosAportados: repuestosAportados.trim(),
       valorManoObra: valorManoObra === '' ? null : Number(valorManoObra),
       observaciones: observaciones.trim(),
+      tecnico,
       fechaIngreso,
       estado: 'REGISTRADA',
     };
@@ -87,9 +92,13 @@ function OrdenesServicio() {
   return (
     <div className="row g-4">
      <div className="col-12 col-lg-8 col-xl-8 mx-auto">
-        <div className="card shadow-sm">
+        <div className="card shadow-sm"
+          style={{ backgroundColor: '#ecf0f8' }}
+        >
           <div className="card-body">
-            <h2 className="h4 mb-3 text-center fw-semibold">Nueva orden de servicio</h2>
+            <h2 className="h4 mb-3 text-center fw-semibold" style={{ color: '#142b5f' }}>
+              Nueva orden de servicio
+            </h2>
             <form onSubmit={agregarOrden}>
               <div className="mb-3">
                 <label htmlFor="placa" className="form-label">
@@ -179,6 +188,25 @@ function OrdenesServicio() {
               </div>
 
               <div className="mb-3">
+                <label htmlFor="tecnico" className="form-label">
+                  Técnico responsable (opcional)
+                </label>
+                <select
+                  id="tecnico"
+                  className="form-select"
+                  value={tecnico}
+                  onChange={(e) => setTecnico(e.target.value)}
+                >
+                  <option value="">Sin asignar</option>
+                  {TECNICOS.map((nombre) => (
+                    <option key={nombre} value={nombre}>
+                      {nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="mb-3">
                 <label htmlFor="observaciones" className="form-label">
                   Observaciones (opcional)
                 </label>
@@ -206,7 +234,10 @@ function OrdenesServicio() {
             <h2 className="h5 mb-3">Órdenes registradas ({ordenes.length})</h2>
 
             <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
+              <table
+                className="table table-hover table-striped align-middle mb-0"
+                style={{ '--bs-table-striped-bg': '#e5ebfd' }}
+              >
                 <thead className="table-light">
                   <tr>
                     <th>Placa</th>
@@ -224,6 +255,12 @@ function OrdenesServicio() {
                       <td>{orden.cliente}</td>
                       <td>{orden.fechaIngreso}</td>
                       <td>{orden.diagnostico}
+                        <div className="small text-muted mt-1">
+                          Técnico:{' '}
+                          <span className="fw-semibold text-dark">
+                            {orden.tecnico || 'Sin asignar'}
+                          </span>
+                        </div>
                         {orden.repuestosAportados && (
                           <div className="small text-muted">Repuestos: {orden.repuestosAportados}
                           </div>
