@@ -6,6 +6,7 @@ const authRoutes = require('./modules/auth/auth.routes');
 const { requireAuth, requireRole } = require('./middlewares/auth');
 const usuariosRoutes = require('./modules/usuarios/usuarios.routes');
 const ordenesServicioRoutes = require('./modules/ordenes-servicio/ordenes-servicio.routes');
+const clientesVehiculosRoutes = require('./modules/clientes-vehiculos/clientes-vehiculos.routes');
 
 const app = express();
 
@@ -29,8 +30,9 @@ app.use('/api', requireAuth);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/ordenes', ordenesServicioRoutes);
+app.use('/api/clientes-vehiculos', clientesVehiculosRoutes);
 
-// Recomendado: restringir diagnóstico de BD a Administrador
+// Diagnóstico de BD restringido a Administrador
 app.get('/api/db-status', requireRole('Administrador'), async (req, res) => {
     try {
         await pool.query('SELECT 1');
@@ -42,4 +44,3 @@ app.get('/api/db-status', requireRole('Administrador'), async (req, res) => {
 });
 
 module.exports = app;
-

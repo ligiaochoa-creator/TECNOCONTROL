@@ -18,10 +18,13 @@ function Sidebar({
 }) {
   const rolNormalizado = (rolActual || '').trim().toLowerCase();
   const esAdministrador = rolNormalizado === 'administrador';
+  const esTecnico = rolNormalizado === 'técnico' || rolNormalizado === 'tecnico';
 
   const opciones = [
     { id: 'dashboard', nombre: 'Panel principal', icono: LayoutDashboard },
-    { id: 'clientes', nombre: 'Clientes y vehículos', icono: CarFront },
+    ...(!esTecnico
+      ? [{ id: 'clientes', nombre: 'Clientes y vehículos', icono: CarFront }]
+      : []),
     { id: 'servicios', nombre: 'Órdenes de servicio', icono: ClipboardList },
     ...(esAdministrador
       ? [{ id: 'usuarios', nombre: 'Usuarios', icono: Users }]
@@ -30,6 +33,10 @@ function Sidebar({
 
   function manejarNavegacion(id) {
     if (id === 'usuarios' && !esAdministrador) {
+      setSeccion('dashboard');
+      return;
+    }
+    if (id === 'clientes' && esTecnico) {
       setSeccion('dashboard');
       return;
     }

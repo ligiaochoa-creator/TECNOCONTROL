@@ -168,3 +168,99 @@
   background: #334155;
   color: #ffffff;
 }
+
+
+/* ===== Sidebar responsive integral ===== */
+@media (max-width: 992px) {
+  .tc-sidebar {
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    height: auto;
+    flex: 0 0 auto;
+    border-right: 0;
+    border-bottom: 1px solid #334155;
+  }
+
+  .tc-sidebar-brand {
+    padding: 13px 18px;
+  }
+
+  .tc-sidebar-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .tc-sidebar-label {
+    flex: 0 0 100%;
+    margin: 0 8px 4px;
+  }
+
+  .tc-sidebar-nav .tc-sidebar-button {
+    width: auto;
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  .tc-sidebar-profile {
+    margin-top: 0;
+    padding: 10px 16px;
+  }
+
+  .tc-sidebar-footer {
+    padding: 8px 12px;
+  }
+
+  .tc-sidebar-footer .tc-sidebar-button {
+    width: auto;
+  }
+}
+
+@media (max-width: 576px) {
+  .tc-sidebar-brand {
+    padding: 11px 13px;
+  }
+
+  .tc-sidebar-brand h2 {
+    font-size: 16px;
+  }
+
+  .tc-sidebar-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 10px;
+    scrollbar-width: thin;
+  }
+
+  .tc-sidebar-label {
+    display: none;
+  }
+
+  .tc-sidebar-nav .tc-sidebar-button {
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+
+  .tc-sidebar-profile {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .tc-profile-info strong {
+    max-width: min(58vw, 260px);
+  }
+
+  .tc-sidebar-footer {
+    padding: 6px 10px;
+  }
+
+  .tc-sidebar-footer .tc-sidebar-button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+}

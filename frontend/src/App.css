@@ -1,4 +1,4 @@
-﻿* {
+* {
   box-sizing: border-box;
 }
 
@@ -347,4 +347,89 @@ body {
 .tc-logout-button:hover {
   background: #7f1d1d;
   color: #ffffff;
+}
+
+
+/* ===== Ajustes generales responsive TECNOCONTROL ===== */
+.tc-app,
+.tc-app main {
+  min-width: 0;
+  width: 100%;
+}
+
+.tc-app main {
+  overflow-x: hidden;
+}
+
+.tc-app main > .container,
+.tc-app main > .container-fluid {
+  max-width: 100%;
+}
+
+.tc-app .row {
+  min-width: 0;
+}
+
+.tc-app .card,
+.tc-app .card-body {
+  min-width: 0;
+}
+
+.tc-app img,
+.tc-app canvas,
+.tc-app svg {
+  max-width: 100%;
+}
+
+.tc-app .table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.tc-app table {
+  white-space: normal;
+}
+
+.tc-app input,
+.tc-app select,
+.tc-app textarea {
+  max-width: 100%;
+}
+
+@media (max-width: 992px) {
+  .tc-app {
+    flex-direction: column;
+  }
+
+  .tc-app main {
+    width: 100%;
+  }
+
+  .tc-app main > .container,
+  .tc-app main > .container-fluid {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (max-width: 576px) {
+  .tc-app main > .container,
+  .tc-app main > .container-fluid {
+    padding: 14px 10px !important;
+  }
+
+  .tc-app .card-body {
+    padding: 14px !important;
+  }
+
+  .tc-app .btn {
+    min-height: 38px;
+  }
+
+  .tc-app .form-control,
+  .tc-app .form-select {
+    min-height: 38px;
+    font-size: 16px;
+  }
 }
