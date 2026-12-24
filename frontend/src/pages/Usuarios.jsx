@@ -1,230 +1,266 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  listarUsuarios,
+  crearUsuario,
+  actualizarUsuario,
+  cambiarEstadoUsuario,
+} from '../services/usuariosService';
 
-function Usuarios({ rolActual = 'Administrador' }) {
+const ROLES_DISPONIBLES = [
+  'Administrador',
+  'Recepcionista',
+  'Técnico',
+  'Consulta',
+];
+
+const FORM_INICIAL = {
+  nombreCompleto: '',
+  correo: '',
+  password: '',
+  rol: 'Técnico',
+  estado: 'ACTIVO',
+};
+
+export default function Usuarios({ rolActual }) {
   const esAdmin = rolActual === 'Administrador';
 
-  const [usuarios, setUsuarios] = useState([
-    {
-      id: 1,
-      nombre: 'Laura Mendoza',
-      correo: 'admin@tecnocontrol.com',
-      rol: 'Administrador',
-      estado: 'Activo',
-    },
-    {
-      id: 2,
-      nombre: 'Diego Rojas',
-      correo: 'taller@tecnocontrol.com',
-      rol: 'Empleado',
-      estado: 'Activo',
-    },
-  ]);
-
+  const [usuarios, setUsuarios] = useState([]);
+  const [form, setForm] = useState(FORM_INICIAL);
   const [editandoId, setEditandoId] = useState(null);
-  const [nombre, setNombre] = useState('');
-  const [correo, setCorreo] = useState('');
-  const [rol, setRol] = useState('Empleado');
-  const [estado, setEstado] = useState('Activo');
-  const [aviso, setAviso] = useState('');
+  const [cargando, setCargando] = useState(true);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState('');
+  const [exito, setExito] = useState('');
 
-  function limpiarFormulario() {
-    setEditandoId(null);
-    setNombre('');
-    setCorreo('');
-    setRol('Empleado');
-    setEstado('Activo');
+  async function cargarUsuarios() {
+    setCargando(true);
+    setError('');
+    try {
+      const lista = await listarUsuarios();
+      setUsuarios(Array.isArray(lista) ? lista : lista?.usuarios || []);
+    } catch (err) {
+      setError(err?.message || 'No se pudieron cargar los usuarios.');
+    } finally {
+      setCargando(false);
+    }
   }
 
-  function guardarUsuario(evento) {
-    evento.preventDefault();
+  useEffect(() => {
+    cargarUsuarios();
+  }, []);
 
-    if (!esAdmin) {
-      setAviso('Solo el rol Administrador puede crear o modificar cuentas y permisos.');
+  function manejarCambio(e) {
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function iniciarEdicion(u) {
+    const rolDetectado = u.nombre_rol || u.rol;
+    setEditandoId(u.id_usuario ?? u.id);
+    setForm({
+      nombreCompleto: u.nombre_completo || `${u.nombres ?? ''} ${u.apellidos ?? ''}`.trim(),
+      correo: u.correo || '',
+      password: '',
+      rol: ROLES_DISPONIBLES.includes(rolDetectado) ? rolDetectado : 'Técnico',
+      estado: u.estado || 'ACTIVO',
+    });
+    setError('');
+    setExito('');
+  }
+
+  function cancelarEdicion() {
+    setEditandoId(null);
+    setForm(FORM_INICIAL);
+  }
+
+  async function manejarSubmit(e) {
+    e.preventDefault();
+    if (!esAdmin) return;
+
+    setError('');
+    setExito('');
+
+    if (!form.nombreCompleto.trim() || !form.correo.trim()) {
+      setError('Nombre y correo son obligatorios.');
+      return;
+    }
+    if (!editandoId && form.password.length < 10) {
+      setError('La contraseña debe tener al menos 10 caracteres.');
+      return;
+    }
+    if (editandoId && form.password.trim().length > 0 && form.password.trim().length < 10) {
+      setError('La nueva contraseña debe tener al menos 10 caracteres.');
       return;
     }
 
-    if (!nombre.trim() || !correo.trim()) {
-      setAviso('Completa el nombre y el correo electrónico.');
-      return;
-    }
+    const partes = form.nombreCompleto.trim().split(/\s+/);
+    const nombres = partes.shift() || '';
+    const apellidos = partes.join(' ');
 
-    setAviso('');
-
-    if (editandoId !== null) {
-      setUsuarios(
-        usuarios.map((u) =>
-          u.id === editandoId
-            ? {
-                ...u,
-                nombre: nombre.trim(),
-                correo: correo.trim().toLowerCase(),
-                rol,
-                estado,
-              }
-            : u
-        )
-      );
-      limpiarFormulario();
-      return;
-    }
-
-    const nuevoUsuario = {
-      id: Date.now(),
-      nombre: nombre.trim(),
-      correo: correo.trim().toLowerCase(),
-      rol,
-      estado,
+    const payload = {
+      nombres,
+      apellidos,
+      nombre_completo: form.nombreCompleto.trim(),
+      correo: form.correo.trim(),
+      rol: form.rol,
+      estado: form.estado,
+      ...(form.password.trim() ? { password: form.password.trim() } : {}),
     };
 
-    setUsuarios([nuevoUsuario, ...usuarios]);
-    limpiarFormulario();
+    setGuardando(true);
+    try {
+      if (editandoId) {
+        await actualizarUsuario(editandoId, payload);
+        setExito('Usuario actualizado.');
+      } else {
+        await crearUsuario(payload);
+        setExito('Usuario creado correctamente.');
+      }
+      cancelarEdicion();
+      await cargarUsuarios();
+    } catch (err) {
+      setError(err?.message || 'No se pudo guardar el usuario.');
+    } finally {
+      setGuardando(false);
+    }
   }
 
-  function iniciarEdicion(usuario) {
-    if (!esAdmin) {
-      setAviso('Solo el rol Administrador puede editar usuarios o asignar roles.');
-      return;
+  async function toggleEstado(u) {
+    if (!esAdmin) return;
+
+    const id = u.id_usuario ?? u.id;
+    const nuevoEstado = u.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+    setError('');
+    try {
+      await cambiarEstadoUsuario(id, nuevoEstado);
+      await cargarUsuarios();
+    } catch (err) {
+      setError(err?.message || 'No se pudo cambiar el estado.');
     }
-    setAviso('');
-    setEditandoId(usuario.id);
-    setNombre(usuario.nombre);
-    setCorreo(usuario.correo);
-    setRol(usuario.rol);
-    setEstado(usuario.estado);
   }
 
-  function alternarEstado(id) {
-    if (!esAdmin) {
-      setAviso('Solo el rol Administrador puede cambiar el estado de las cuentas.');
-      return;
-    }
-    setAviso('');
-    setUsuarios(
-      usuarios.map((u) =>
-        u.id === id
-          ? { ...u, estado: u.estado === 'Activo' ? 'Inactivo' : 'Activo' }
-          : u
-      )
-    );
-  }
+  const formularioBloqueado = !esAdmin || guardando;
 
   return (
-    <div>
-      {!esAdmin && (
-        <div className="alert alert-warning mb-4" role="alert">
-          Sesión en modo <strong>{rolActual}</strong>: tienes consulta de usuarios, pero solo el{' '}
-          <strong>Administrador</strong> puede crear cuentas, asignar roles o cambiar estados.
-        </div>
-      )}
+    <div className="row g-4">
+      <div className="col-md-5">
+        <div className="card shadow-sm">
+          <div className="card-body p-4">
+            <h2 className="h5 mb-3">
+              {editandoId ? 'Editar usuario' : 'Nuevo usuario'}
+            </h2>
 
-      {aviso && (
-        <div className="alert alert-danger py-2 mb-4" role="alert">
-          {aviso}
-        </div>
-      )}
+            {!esAdmin && (
+              <div className="alert alert-warning py-2 small">
+                Solo los administradores pueden crear o modificar usuarios.
+              </div>
+            )}
+            {error && <div className="alert alert-danger py-2 small">{error}</div>}
+            {exito && <div className="alert alert-success py-2 small">{exito}</div>}
 
-      <div className="row g-4">
-        <div className="col-lg-4">
-          <div className="card shadow-sm">
-            <div className="card-body">
-              <h2 className="h5 mb-3">
-                {editandoId !== null ? 'Editar usuario' : 'Nuevo usuario'}
-              </h2>
+            <form onSubmit={manejarSubmit}>
+              <div className="mb-3">
+                <label className="form-label">Nombre completo</label>
+                <input
+                  name="nombreCompleto"
+                  className="form-control"
+                  placeholder="Ej. Andrés Castro"
+                  value={form.nombreCompleto}
+                  onChange={manejarCambio}
+                  disabled={formularioBloqueado}
+                />
+              </div>
 
-              <form onSubmit={guardarUsuario}>
-                <div className="mb-3">
-                  <label htmlFor="usrNombre" className="form-label">
-                    Nombre completo
-                  </label>
-                  <input
-                    id="usrNombre"
-                    type="text"
-                    className="form-control"
-                    placeholder="Ej. Andrés Castro"
-                    value={nombre}
-                    disabled={!esAdmin}
-                    onChange={(e) => setNombre(e.target.value)}
-                  />
-                </div>
+              <div className="mb-3">
+                <label className="form-label">Correo electrónico</label>
+                <input
+                  name="correo"
+                  type="email"
+                  className="form-control"
+                  placeholder="usuario@tecnocontrol.com"
+                  value={form.correo}
+                  onChange={manejarCambio}
+                  disabled={formularioBloqueado}
+                />
+              </div>
 
-                <div className="mb-3">
-                  <label htmlFor="usrCorreo" className="form-label">
-                    Correo electrónico
-                  </label>
-                  <input
-                    id="usrCorreo"
-                    type="email"
-                    className="form-control"
-                    placeholder="usuario@tecnocontrol.com"
-                    value={correo}
-                    disabled={!esAdmin}
-                    onChange={(e) => setCorreo(e.target.value)}
-                  />
-                </div>
+              <div className="mb-3">
+                <label className="form-label">
+                  Contraseña {editandoId && <span className="text-muted small">(opcional)</span>}
+                </label>
+                <input
+                  name="password"
+                  type="password"
+                  className="form-control"
+                  placeholder={editandoId ? 'Dejar vacío para mantener' : 'Mínimo 10 caracteres'}
+                  value={form.password}
+                  onChange={manejarCambio}
+                  disabled={formularioBloqueado}
+                />
+              </div>
 
-                <div className="mb-3">
-                  <label htmlFor="usrRol" className="form-label">
-                    Rol y permisos
-                  </label>
-                  <select
-                    id="usrRol"
-                    className="form-select"
-                    value={rol}
-                    disabled={!esAdmin}
-                    onChange={(e) => setRol(e.target.value)}
-                  >
-                    <option value="Empleado">Empleado</option>
-                    <option value="Administrador">Administrador</option>
-                  </select>
-                </div>
+              <div className="mb-3">
+                <label className="form-label">Rol y permisos</label>
+                <select
+                  name="rol"
+                  className="form-select"
+                  value={form.rol}
+                  onChange={manejarCambio}
+                  disabled={formularioBloqueado}
+                >
+                  {ROLES_DISPONIBLES.map((nombreRol) => (
+                    <option key={nombreRol} value={nombreRol}>
+                      {nombreRol}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-                <div className="mb-3">
-                  <label htmlFor="usrEstado" className="form-label">
-                    Estado de la cuenta
-                  </label>
-                  <select
-                    id="usrEstado"
-                    className="form-select"
-                    value={estado}
-                    disabled={!esAdmin}
-                    onChange={(e) => setEstado(e.target.value)}
-                  >
-                    <option value="Activo">Activo</option>
-                    <option value="Inactivo">Inactivo</option>
-                  </select>
-                </div>
+              <div className="mb-3">
+                <label className="form-label">Estado de la cuenta</label>
+                <select
+                  name="estado"
+                  className="form-select"
+                  value={form.estado}
+                  onChange={manejarCambio}
+                  disabled={formularioBloqueado}
+                >
+                  <option value="ACTIVO">Activo</option>
+                  <option value="INACTIVO">Inactivo</option>
+                </select>
+              </div>
 
-                <div className="d-flex gap-2">
+              <div className="d-flex gap-2">
+                <button className="btn btn-primary w-100" disabled={formularioBloqueado}>
+                  {guardando ? 'Guardando...' : 'Guardar usuario'}
+                </button>
+                {editandoId && (
                   <button
-                    type="submit"
-                    className="btn btn-primary w-100"
-                    disabled={!esAdmin}
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={cancelarEdicion}
+                    disabled={guardando}
                   >
-                    {editandoId !== null ? 'Guardar cambios' : 'Guardar usuario'}
+                    Cancelar
                   </button>
-                  {editandoId !== null && esAdmin && (
-                    <button
-                      type="button"
-                      className="btn btn-outline-secondary"
-                      onClick={limpiarFormulario}
-                    >
-                      Cancelar
-                    </button>
-                  )}
-                </div>
-              </form>
-            </div>
+                )}
+              </div>
+            </form>
           </div>
         </div>
+      </div>
 
-        <div className="col-lg-8">
-          <div className="card shadow-sm">
-            <div className="card-body">
-              <h2 className="h5 mb-3">Usuarios registrados ({usuarios.length})</h2>
+      <div className="col-md-7">
+        <div className="card shadow-sm">
+          <div className="card-body p-4">
+            <h2 className="h5 mb-3">Usuarios registrados ({usuarios.length})</h2>
 
+            {cargando ? (
+              <p className="text-muted small">Cargando...</p>
+            ) : (
               <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light">
+                <table className="table align-middle">
+                  <thead>
                     <tr>
                       <th>Nombre</th>
                       <th>Correo</th>
@@ -234,51 +270,52 @@ function Usuarios({ rolActual = 'Administrador' }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {usuarios.map((u) => (
-                      <tr key={u.id}>
-                        <td className="fw-semibold">{u.nombre}</td>
-                        <td>{u.correo}</td>
-                        <td>{u.rol}</td>
-                        <td>
-                          <span
-                            className={`badge ${
-                              u.estado === 'Activo' ? 'bg-success' : 'bg-secondary'
-                            }`}
-                          >
-                            {u.estado}
-                          </span>
-                        </td>
-                        <td>
-                          <div className="d-flex flex-wrap gap-1">
+                    {usuarios.map((u) => {
+                      const id = u.id_usuario ?? u.id;
+                      const nombre =
+                        u.nombre_completo || `${u.nombres ?? ''} ${u.apellidos ?? ''}`.trim();
+                      return (
+                        <tr key={id}>
+                          <td className="fw-semibold">{nombre}</td>
+                          <td>{u.correo}</td>
+                          <td>{u.nombre_rol || u.rol}</td>
+                          <td>
+                            <span
+                              className={`badge ${
+                                u.estado === 'ACTIVO' ? 'bg-success' : 'bg-secondary'
+                              }`}
+                            >
+                              {u.estado === 'ACTIVO' ? 'Activo' : 'Inactivo'}
+                            </span>
+                          </td>
+                          <td className="d-flex gap-1">
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-primary"
-                              disabled={!esAdmin}
                               onClick={() => iniciarEdicion(u)}
+                              disabled={!esAdmin}
                             >
                               Editar
                             </button>
                             <button
                               type="button"
-                              className="btn btn-sm btn-outline-dark"
+                              className="btn btn-sm btn-outline-secondary"
+                              onClick={() => toggleEstado(u)}
                               disabled={!esAdmin}
-                              onClick={() => alternarEstado(u.id)}
                             >
-                              {u.estado === 'Activo' ? 'Desactivar' : 'Activar'}
+                              {u.estado === 'ACTIVO' ? 'Desactivar' : 'Activar'}
                             </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-export default Usuarios;

@@ -1,6 +1,14 @@
 import { useState } from 'react';
 
-function ClientesVehiculos() {
+function normalizarRol(valor) {
+  return (valor || '').trim().toLowerCase();
+}
+
+function ClientesVehiculos({ rolActual = 'Consulta' }) {
+  const rol = normalizarRol(rolActual);
+  const puedeRegistrar = rol === 'administrador' || rol === 'recepcionista';
+  const esSoloLectura = !puedeRegistrar;
+
   const [registros, setRegistros] = useState([
     {
       id: 1,
@@ -31,9 +39,16 @@ function ClientesVehiculos() {
   const [vehiculo, setVehiculo] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [seleccionadoId, setSeleccionadoId] = useState(1);
+  const [avisoPermiso, setAvisoPermiso] = useState('');
 
   function agregarRegistro(evento) {
     evento.preventDefault();
+    setAvisoPermiso('');
+
+    if (!puedeRegistrar) {
+      setAvisoPermiso('Tu rol no tiene permiso para registrar clientes o vehículos.');
+      return;
+    }
 
     if (!cliente.trim() || !placa.trim() || !vehiculo.trim()) {
       return;
@@ -71,81 +86,96 @@ function ClientesVehiculos() {
 
   return (
     <div className="row g-4">
-      <div className="col-lg-4">
-        <div className="card shadow-sm">
-          <div className="card-body">
-            <h2 className="h5 mb-3">Registrar cliente y vehículo</h2>
-
-            <form onSubmit={agregarRegistro}>
-              <div className="mb-3">
-                <label htmlFor="cliNombre" className="form-label">
-                  Nombre del cliente
-                </label>
-                <input
-                  id="cliNombre"
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Luis Martínez"
-                  value={cliente}
-                  onChange={(e) => setCliente(e.target.value)}
-                />
-              </div>
-
-              <div className="mb-3">
-                <label htmlFor="cliTelefono" className="form-label">
-                  Teléfono
-                </label>
-                <input
-                  id="cliTelefono"
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. 320 555 0199"
-                  value={telefono}
-                  onChange={(e) => setTelefono(e.target.value)}
-                />
-              </div>
-
-              <div className="mb-3">
-                <label htmlFor="vehPlaca" className="form-label">
-                  Placa
-                </label>
-                <input
-                  id="vehPlaca"
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. QWE-789"
-                  value={placa}
-                  onChange={(e) => setPlaca(e.target.value)}
-                />
-              </div>
-
-              <div className="mb-3">
-                <label htmlFor="vehModelo" className="form-label">
-                  Vehículo (marca / modelo / año)
-                </label>
-                <input
-                  id="vehModelo"
-                  type="text"
-                  className="form-control"
-                  placeholder="Ej. Renault Logan 2019"
-                  value={vehiculo}
-                  onChange={(e) => setVehiculo(e.target.value)}
-                />
-              </div>
-
-              <button type="submit" className="btn btn-primary w-100">
-                Guardar registro
-              </button>
-            </form>
+      {avisoPermiso && (
+        <div className="col-12">
+          <div className="alert alert-warning py-2 small mb-0" role="alert">
+            {avisoPermiso}
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="col-lg-8">
+      {puedeRegistrar && (
+        <div className="col-lg-4">
+          <div className="card shadow-sm">
+            <div className="card-body">
+              <h2 className="h5 mb-3">Registrar cliente y vehículo</h2>
+
+              <form onSubmit={agregarRegistro}>
+                <div className="mb-3">
+                  <label htmlFor="cliNombre" className="form-label">
+                    Nombre del cliente
+                  </label>
+                  <input
+                    id="cliNombre"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Luis Martínez"
+                    value={cliente}
+                    onChange={(e) => setCliente(e.target.value)}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="cliTelefono" className="form-label">
+                    Teléfono
+                  </label>
+                  <input
+                    id="cliTelefono"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. 320 555 0199"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="vehPlaca" className="form-label">
+                    Placa
+                  </label>
+                  <input
+                    id="vehPlaca"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. QWE-789"
+                    value={placa}
+                    onChange={(e) => setPlaca(e.target.value)}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label htmlFor="vehModelo" className="form-label">
+                    Vehículo (marca / modelo / año)
+                  </label>
+                  <input
+                    id="vehModelo"
+                    type="text"
+                    className="form-control"
+                    placeholder="Ej. Renault Logan 2019"
+                    value={vehiculo}
+                    onChange={(e) => setVehiculo(e.target.value)}
+                  />
+                </div>
+
+                <button type="submit" className="btn btn-primary w-100">
+                  Guardar registro
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className={puedeRegistrar ? 'col-lg-8' : 'col-12'}>
         <div className="card shadow-sm mb-4">
           <div className="card-body">
             <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <h2 className="h5 mb-0">Clientes y vehículos ({filtrados.length})</h2>
+              <div className="d-flex align-items-center gap-2">
+                <h2 className="h5 mb-0">Clientes y vehículos ({filtrados.length})</h2>
+                {esSoloLectura && (
+                  <span className="badge bg-secondary">Solo consulta</span>
+                )}
+              </div>
               <input
                 type="search"
                 className="form-control form-control-sm"

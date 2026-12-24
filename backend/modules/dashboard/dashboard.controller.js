@@ -119,3 +119,4 @@ const obtenerResumenDashboard = async (req, res) => {
 module.exports = {
     obtenerResumenDashboard
 };
+
