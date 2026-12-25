@@ -433,3 +433,6 @@ body {
     font-size: 16px;
   }
 }
+
+/* Logo principal en la pantalla de acceso */
+.tc-login-logo { display: block; width: min(100%, 340px); height: auto; margin: 0 auto; object-fit: contain; }

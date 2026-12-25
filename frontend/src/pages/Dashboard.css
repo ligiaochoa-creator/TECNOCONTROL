@@ -204,3 +204,130 @@
   .tc-operational-row, .tc-alert-row { align-items: flex-start; flex-wrap: wrap; }
   .tc-operational-action { margin-left: 40px; flex-direction: row; align-items: center; max-width: none; }
 }
+
+
+/* Panel compacto para monitores grandes: prioriza una vista completa sin scroll. */
+@media (min-width: 1440px) and (min-height: 760px) {
+  .dashboard-profesional {
+    padding: 12px clamp(18px, 1.6vw, 26px) 8px;
+  }
+
+  .tc-dashboard-heading {
+    margin-bottom: 9px;
+    gap: 12px;
+  }
+
+  .tc-dashboard-title-wrap { gap: 11px; }
+  .tc-dashboard-mark {
+    width: 40px;
+    height: 40px;
+    flex-basis: 40px;
+    border-radius: 11px;
+  }
+  .tc-dashboard-mark svg { width: 19px; height: 19px; }
+  .tc-dashboard-heading h1 { font-size: 25px; margin: 1px 0 2px; }
+  .tc-dashboard-heading p { font-size: 11px; }
+  .tc-eyebrow { font-size: 9px; }
+  .tc-refresh-button { padding: 8px 11px; }
+
+  .tc-filter-bar {
+    gap: 9px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    border-radius: 11px;
+  }
+  .tc-filter-caption { font-size: 11px; gap: 7px; }
+  .tc-filter-caption small { font-size: 10px; }
+  .tc-filter-bar label { gap: 3px; font-size: 9px; }
+  .tc-filter-bar select { min-width: 132px; padding: 6px 26px 6px 9px; font-size: 11px; }
+
+  .tc-kpi-grid {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .tc-kpi-card {
+    padding: 10px 14px 9px;
+    border-radius: 11px;
+  }
+  .tc-kpi-top { font-size: 10px; }
+  .tc-kpi-icon { width: 28px; height: 28px; border-radius: 8px; }
+  .tc-kpi-icon svg { width: 16px; height: 16px; }
+  .tc-kpi-card strong { margin-top: 4px; font-size: 25px; }
+  .tc-kpi-card small { margin-top: 3px; font-size: 9px; }
+
+  .tc-priority-grid,
+  .tc-analytics-grid {
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .tc-panel {
+    padding: 11px 14px;
+    border-radius: 11px;
+  }
+  .tc-panel-heading { margin-bottom: 6px; gap: 8px; }
+  .tc-panel-heading h2 { margin-top: 2px; font-size: 13px; }
+  .tc-panel-heading h2 svg { width: 16px; height: 16px; }
+  .tc-section-kicker { font-size: 8px; }
+  .tc-count-pill { min-width: 23px; height: 23px; padding: 0 6px; font-size: 10px; }
+
+  .tc-empty-state {
+    min-height: 58px;
+    gap: 5px;
+    padding: 7px 10px;
+    font-size: 10px;
+  }
+  .tc-empty-state svg { width: 19px; height: 19px; }
+  .tc-operational-list,
+  .tc-alert-list {
+    max-height: 94px;
+    overflow-y: auto;
+  }
+  .tc-operational-row,
+  .tc-alert-row { gap: 8px; padding: 6px 0; }
+  .tc-car-avatar,
+  .tc-alert-symbol {
+    width: 30px;
+    height: 30px;
+    flex-basis: 30px;
+    border-radius: 8px;
+  }
+  .tc-operational-main,
+  .tc-alert-content { gap: 2px; }
+  .tc-operational-main strong,
+  .tc-alert-content strong { font-size: 10px; }
+  .tc-operational-main small,
+  .tc-alert-content small { font-size: 9px; }
+  .tc-operational-action { gap: 4px; }
+  .tc-age-tag,
+  .tc-delay-badge,
+  .tc-call-link { font-size: 9px; }
+
+  .tc-chart-wrap,
+  .tc-donut-chart { height: 148px; }
+  .tc-recent-panel { margin-bottom: 4px; }
+  .tc-recent-panel .tc-panel-heading { margin-bottom: 5px; }
+  .tc-subtle-note { font-size: 9px; }
+  .tc-table-scroll {
+    max-height: 112px;
+    overflow: auto;
+  }
+  .tc-dashboard-table { min-width: 620px; }
+  .tc-dashboard-table th { padding: 6px 8px; font-size: 9px; }
+  .tc-dashboard-table td { padding: 6px 8px; font-size: 10px; }
+  .tc-dashboard-table td small { margin-top: 1px; font-size: 9px; }
+  .tc-status-chip { padding: 3px 6px; font-size: 9px; }
+  .tc-dashboard-footer { gap: 5px; padding-top: 2px; font-size: 9px; }
+}
+
+/* En monitores anchos pero con poca altura, compacta un poco más los gráficos. */
+@media (min-width: 1440px) and (max-height: 759px) {
+  .dashboard-profesional { padding-top: 8px; padding-bottom: 6px; }
+  .tc-dashboard-heading { margin-bottom: 7px; }
+  .tc-filter-bar { padding-top: 6px; padding-bottom: 6px; margin-bottom: 8px; }
+  .tc-kpi-grid, .tc-priority-grid, .tc-analytics-grid { margin-bottom: 8px; }
+  .tc-kpi-card { padding-top: 8px; padding-bottom: 7px; }
+  .tc-panel { padding-top: 8px; padding-bottom: 8px; }
+  .tc-empty-state { min-height: 46px; padding: 5px 8px; }
+  .tc-chart-wrap, .tc-donut-chart { height: 120px; }
+  .tc-table-scroll { max-height: 86px; }
+}

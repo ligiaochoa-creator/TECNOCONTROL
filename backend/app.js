@@ -3,7 +3,7 @@ const cors = require('cors');
 const pool = require('./config/db');
 const dashboardRoutes = require('./modules/dashboard/dashboard.routes');
 const authRoutes = require('./modules/auth/auth.routes');
-const { requireAuth, requireRole } = require('./middlewares/auth');
+const { requireAuth, requirePasswordChanged, requireRole } = require('./middlewares/auth');
 const usuariosRoutes = require('./modules/usuarios/usuarios.routes');
 const ordenesServicioRoutes = require('./modules/ordenes-servicio/ordenes-servicio.routes');
 const clientesVehiculosRoutes = require('./modules/clientes-vehiculos/clientes-vehiculos.routes');
@@ -24,7 +24,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes);
 
 // A partir de aquí, TODO requiere usuario autenticado y ACTIVO
-app.use('/api', requireAuth);
+app.use('/api', requireAuth, requirePasswordChanged);
 
 // Rutas protegidas
 app.use('/api/dashboard', dashboardRoutes);

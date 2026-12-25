@@ -87,6 +87,7 @@ function OrdenesServicio({
   const [guardando, setGuardando] = useState(false);
   const [actualizandoId, setActualizandoId] = useState(null);
   const [asignacionesSeleccionadas, setAsignacionesSeleccionadas] = useState({});
+  const [motivosCambioAsignacion, setMotivosCambioAsignacion] = useState({});
 
   const [busquedaCliente, setBusquedaCliente] = useState('');
   const [resultadosClientes, setResultadosClientes] = useState([]);
@@ -245,20 +246,35 @@ function OrdenesServicio({
 
     const idTecnico = Number(asignacionesSeleccionadas[orden.id]);
     const tecnico = tecnicosAsignables.find((item) => Number(item.id) === idTecnico);
+    const tecnicoActualId = obtenerIdTecnico(orden);
+    const esReasignacion = tecnicoActualId !== null;
+    const motivoCambio = String(motivosCambioAsignacion[orden.id] || '').trim();
+
     if (!Number.isInteger(idTecnico) || idTecnico <= 0 || !tecnico) {
       setAvisoPermiso('Selecciona un técnico activo para asignar a la orden.');
+      return;
+    }
+    if (esReasignacion && idTecnico === tecnicoActualId) {
+      setAvisoPermiso('Selecciona un técnico diferente al que ya está asignado.');
+      return;
+    }
+    if (esReasignacion && !motivoCambio) {
+      setAvisoPermiso('Indica el motivo del cambio de técnico para conservar la trazabilidad.');
       return;
     }
 
     setActualizandoId(orden.id);
     setAvisoPermiso('');
     try {
-      await asignarTecnico(orden.id, idTecnico);
+      await asignarTecnico(orden.id, idTecnico, '', motivoCambio);
       setOrdenes((prev) => prev.map((item) => item.id === orden.id
         ? { ...item, tecnicoAsignadoId: idTecnico, tecnicoAsignadoNombre: tecnico.nombre }
         : item));
       setAsignacionesSeleccionadas((prev) => ({ ...prev, [orden.id]: '' }));
-      setAvisoPermiso('Técnico asignado correctamente. La orden ya puede avanzar a diagnóstico.');
+      setMotivosCambioAsignacion((prev) => ({ ...prev, [orden.id]: '' }));
+      setAvisoPermiso(esReasignacion
+        ? `Técnico cambiado correctamente. La asignación anterior de ${orden.tecnicoAsignadoNombre || 'el técnico anterior'} quedó en el historial como CANCELADA.`
+        : 'Técnico asignado correctamente. La orden ya puede avanzar a diagnóstico.');
     } catch (error) {
       setAvisoPermiso(error?.message || 'No fue posible asignar el técnico.');
     } finally {
@@ -622,32 +638,46 @@ function OrdenesServicio({
                           <td>{orden.diagnostico}</td>
                           <td>
                             {orden.tecnicoAsignadoNombre || 'Sin asignar'}
-                            {puedeAsignarTecnico && !obtenerIdTecnico(orden) && !['ANULADA', 'FINALIZADA', 'ENTREGADA'].includes(orden.estadoCodigo) && (
-                              <div className="d-flex gap-1 mt-2" style={{ minWidth: '210px' }}>
+                            {puedeAsignarTecnico && !['ANULADA', 'FINALIZADA', 'ENTREGADA'].includes(orden.estadoCodigo) && (
+                              <div className="d-flex flex-column gap-1 mt-2" style={{ minWidth: '220px' }}>
                                 <select
                                   className="form-select form-select-sm"
-                                  aria-label={`Seleccionar técnico para orden ${orden.id}`}
+                                  aria-label={`${obtenerIdTecnico(orden) ? 'Seleccionar nuevo técnico' : 'Seleccionar técnico'} para orden ${orden.id}`}
                                   value={asignacionesSeleccionadas[orden.id] || ''}
                                   onChange={(e) => setAsignacionesSeleccionadas((prev) => ({ ...prev, [orden.id]: e.target.value }))}
-                                  disabled={ocupada || tecnicosAsignables.length === 0}
+                                  disabled={ocupada || tecnicosAsignables.filter((tec) => Number(tec.id) !== obtenerIdTecnico(orden)).length === 0}
                                 >
-                                  <option value="">Seleccionar técnico</option>
-                                  {tecnicosAsignables.map((tec) => (
-                                    <option key={tec.id} value={tec.id}>{tec.nombre}</option>
-                                  ))}
+                                  <option value="">{obtenerIdTecnico(orden) ? 'Seleccionar nuevo técnico' : 'Seleccionar técnico'}</option>
+                                  {tecnicosAsignables
+                                    .filter((tec) => Number(tec.id) !== obtenerIdTecnico(orden))
+                                    .map((tec) => (
+                                      <option key={tec.id} value={tec.id}>{tec.nombre}</option>
+                                    ))}
                                 </select>
+                                {obtenerIdTecnico(orden) !== null && (
+                                  <input
+                                    type="text"
+                                    className="form-control form-control-sm"
+                                    aria-label={`Motivo del cambio de técnico para orden ${orden.id}`}
+                                    placeholder="Motivo del cambio (obligatorio)"
+                                    maxLength={250}
+                                    value={motivosCambioAsignacion[orden.id] || ''}
+                                    onChange={(e) => setMotivosCambioAsignacion((prev) => ({ ...prev, [orden.id]: e.target.value }))}
+                                    disabled={ocupada}
+                                  />
+                                )}
                                 <button
                                   type="button"
                                   className="btn btn-outline-primary btn-sm"
-                                  disabled={ocupada || !asignacionesSeleccionadas[orden.id]}
+                                  disabled={ocupada || !asignacionesSeleccionadas[orden.id] || (obtenerIdTecnico(orden) !== null && !String(motivosCambioAsignacion[orden.id] || '').trim())}
                                   onClick={() => asignarTecnicoAOrden(orden)}
                                 >
-                                  Asignar
+                                  {obtenerIdTecnico(orden) !== null ? 'Cambiar técnico' : 'Asignar'}
                                 </button>
                               </div>
                             )}
-                            {puedeAsignarTecnico && !obtenerIdTecnico(orden) && tecnicosAsignables.length === 0 && (
-                              <small className="d-block text-danger">No hay técnicos activos disponibles.</small>
+                            {puedeAsignarTecnico && tecnicosAsignables.filter((tec) => Number(tec.id) !== obtenerIdTecnico(orden)).length === 0 && !['ANULADA', 'FINALIZADA', 'ENTREGADA'].includes(orden.estadoCodigo) && (
+                              <small className="d-block text-danger">{obtenerIdTecnico(orden) !== null ? 'No hay otro técnico activo disponible.' : 'No hay técnicos activos disponibles.'}</small>
                             )}
                           </td>
                           <td>

@@ -549,6 +549,7 @@ async function asignarTecnico(req, res) {
   const idOrden = Number(req.params.id);
   const idUsuario = Number(req.body?.idUsuario ?? req.body?.id_usuario);
   const actividad = String(req.body?.actividadRealizada ?? req.body?.actividad_realizada ?? '').trim() || null;
+  const motivoCambio = String(req.body?.motivoCambio ?? req.body?.motivo_cambio ?? '').trim();
 
   if (!Number.isInteger(idOrden) || idOrden <= 0 || !Number.isInteger(idUsuario) || idUsuario <= 0) {
     return res.status(400).json({ error: 'Debes indicar una orden y un técnico válidos.' });
@@ -570,7 +571,7 @@ async function asignarTecnico(req, res) {
     }
     if (['ANULADA', 'FINALIZADA', 'ENTREGADA'].includes(ordenes[0].estado)) {
       await conn.rollback();
-      return res.status(409).json({ error: 'No se puede asignar un técnico a una orden anulada, finalizada o entregada.' });
+      return res.status(409).json({ error: 'No se puede asignar o cambiar el técnico de una orden anulada, finalizada o entregada.' });
     }
 
     const [tecnicos] = await conn.query(
@@ -586,14 +587,43 @@ async function asignarTecnico(req, res) {
       return res.status(400).json({ error: 'La asignación requiere un usuario activo con rol Técnico.' });
     }
 
-    const [activa] = await conn.query(
-      `SELECT id_servicio_tecnico FROM servicio_tecnico
-       WHERE id_orden_serv = ? AND estado_asignacion = 'ACTIVA' LIMIT 1`,
+    // Bloquea la asignación vigente para permitir una reasignación atómica,
+    // conservando el registro anterior en el historial.
+    const [asignacionesActivas] = await conn.query(
+      `SELECT id_servicio_tecnico, id_usuario
+       FROM servicio_tecnico
+       WHERE id_orden_serv = ? AND estado_asignacion = 'ACTIVA'
+       LIMIT 1 FOR UPDATE`,
       [idOrden]
     );
-    if (activa.length) {
+
+    const asignacionActual = asignacionesActivas[0] || null;
+    if (asignacionActual && Number(asignacionActual.id_usuario) === idUsuario) {
       await conn.rollback();
-      return res.status(409).json({ error: 'La orden ya tiene un técnico asignado. Finaliza la asignación actual antes de reasignar.' });
+      return res.status(409).json({ error: 'Ese técnico ya está asignado a esta orden. Selecciona uno diferente.' });
+    }
+
+    if (asignacionActual && !motivoCambio) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Debes indicar el motivo del cambio de técnico.' });
+    }
+
+    if (asignacionActual) {
+      const [cierre] = await conn.query(
+        `UPDATE servicio_tecnico
+         SET estado_asignacion = 'CANCELADA',
+             fecha_finalizacion = NOW(),
+             actividad_realizada = CONCAT_WS('\n',
+               NULLIF(TRIM(actividad_realizada), ''),
+               CONCAT('Asignación cerrada por reasignación. Motivo: ', ?)
+             )
+         WHERE id_servicio_tecnico = ? AND estado_asignacion = 'ACTIVA'`,
+        [motivoCambio, asignacionActual.id_servicio_tecnico]
+      );
+      if (!cierre.affectedRows) {
+        await conn.rollback();
+        return res.status(409).json({ error: 'La asignación vigente cambió durante la operación. Actualiza las órdenes e inténtalo nuevamente.' });
+      }
     }
 
     const [result] = await conn.query(
@@ -603,17 +633,25 @@ async function asignarTecnico(req, res) {
       [idUsuario, idOrden, actividad]
     );
     await conn.commit();
+
     return res.status(201).json({
-      message: 'Técnico asignado correctamente.',
-      asignacion: { id_servicio_tecnico: result.insertId, id_usuario: idUsuario, id_orden_serv: idOrden, estado_asignacion: 'ACTIVA' }
+      message: asignacionActual ? 'Técnico cambiado correctamente.' : 'Técnico asignado correctamente.',
+      reasignacion: Boolean(asignacionActual),
+      asignacionAnteriorId: asignacionActual?.id_servicio_tecnico ?? null,
+      asignacion: {
+        id_servicio_tecnico: result.insertId,
+        id_usuario: idUsuario,
+        id_orden_serv: idOrden,
+        estado_asignacion: 'ACTIVA',
+      },
     });
   } catch (error) {
     await conn.rollback();
     if (error?.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ error: 'La orden ya tiene una asignación activa.' });
+      return res.status(409).json({ error: 'La orden ya tiene una asignación activa. Actualiza la lista e inténtalo nuevamente.' });
     }
-    console.error('Error al asignar técnico:', error);
-    return res.status(500).json({ error: 'No fue posible asignar el técnico.' });
+    console.error('Error al asignar o cambiar técnico:', error);
+    return res.status(500).json({ error: 'No fue posible asignar o cambiar el técnico.' });
   } finally {
     conn.release();
   }
