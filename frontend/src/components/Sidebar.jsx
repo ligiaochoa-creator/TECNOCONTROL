@@ -5,7 +5,6 @@ import {
   ClipboardList,
   Users,
   LogOut,
-  Wrench,
   UserCircle
 } from 'lucide-react';
 
@@ -48,7 +47,7 @@ function Sidebar({
 
       <div className="tc-sidebar-brand">
         <div className="tc-brand-icon">
-          <Wrench size={24} />
+          <img src="/tecnocontrol-isotipo.png" alt="" />
         </div>
 
         <div>

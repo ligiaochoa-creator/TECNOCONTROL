@@ -75,8 +75,8 @@ router.post('/', requireRole('Administrador'), async (req, res) => {
     const estadoNormalizado = normalizarEstado(estado);
 
     const [result] = await pool.query(
-      `INSERT INTO usuarios (nombres, apellidos, correo, password_hash, id_rol, estado)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO usuarios (nombres, apellidos, correo, password_hash, debe_cambiar_password, id_rol, estado)
+       VALUES (?, ?, ?, ?, TRUE, ?, ?)`,
       [nom, ape, correoLimpio, passwordHash, rolesRows[0].id_rol, estadoNormalizado]
     );
 
@@ -143,7 +143,8 @@ router.put('/:id', requireRole('Administrador'), async (req, res) => {
       const passwordHash = await bcrypt.hash(String(password).trim(), 10);
       await pool.query(
         `UPDATE usuarios
-         SET nombres = ?, apellidos = ?, correo = ?, password_hash = ?, id_rol = ?, estado = ?
+         SET nombres = ?, apellidos = ?, correo = ?, password_hash = ?,
+             debe_cambiar_password = TRUE, id_rol = ?, estado = ?
          WHERE id_usuario = ?`,
         [nom, ape, correoLimpio, passwordHash, rolesRows[0].id_rol, estadoNormalizado, id]
       );

@@ -72,10 +72,10 @@ export async function anularOrden(idOrden, motivoAnulacion) {
   return normalizarOrden(data?.orden ?? data?.data ?? data);
 }
 
-export async function asignarTecnico(idOrden, idUsuario, actividadRealizada = '') {
+export async function asignarTecnico(idOrden, idUsuario, actividadRealizada = '', motivoCambio = '') {
   return apiFetch(`/api/ordenes/${idOrden}/asignaciones`, {
     method: 'POST',
-    body: JSON.stringify({ idUsuario, actividadRealizada }),
+    body: JSON.stringify({ idUsuario, actividadRealizada, motivoCambio }),
   });
 }
 

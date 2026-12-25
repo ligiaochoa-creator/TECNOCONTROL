@@ -189,9 +189,9 @@ function Dashboard() {
         <article className="tc-panel">
           <div className="tc-panel-heading"><div><span className="tc-section-kicker">DISTRIBUCIÓN</span><h2><Gauge size={18} /> Órdenes por estado</h2></div></div>
           {ordenesPorEstado.length ? <div className="tc-chart-wrap tc-donut-chart">
-            <ResponsiveContainer width="100%" height={270}>
+            <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={ordenesPorEstado} dataKey="total" nameKey="estado" innerRadius={68} outerRadius={100} paddingAngle={3} stroke="none">
+                <Pie data={ordenesPorEstado} dataKey="total" nameKey="estado" innerRadius="48%" outerRadius="70%" paddingAngle={3} stroke="none">
                   {ordenesPorEstado.map((item) => <Cell key={item.estado} fill={COLORES_ESTADO[item.estado] || '#64748b'} />)}
                 </Pie>
                 <Tooltip formatter={(value, name) => [numero(value), NOMBRES_ESTADO[name] || name]} />
@@ -204,7 +204,7 @@ function Dashboard() {
         <article className="tc-panel">
           <div className="tc-panel-heading"><div><span className="tc-section-kicker">CARGA DE TRABAJO</span><h2><Users size={18} /> Órdenes activas por técnico</h2></div></div>
           {datos?.cargaTecnicos?.length ? <div className="tc-chart-wrap">
-            <ResponsiveContainer width="100%" height={270}>
+            <ResponsiveContainer width="100%" height="100%">
               <BarChart data={datos.cargaTecnicos} layout="vertical" margin={{ top: 5, right: 15, left: 10, bottom: 5 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} />
                 <XAxis type="number" allowDecimals={false} />

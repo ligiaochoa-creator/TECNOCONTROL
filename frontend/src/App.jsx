@@ -1,7 +1,7 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
-import { login, logout, getCurrentUser } from './services/authService.js'
+import { login, logout, getCurrentUser, changePassword } from './services/authService.js'
 import { getToken, clearSession } from './services/api.js'
 
 import Sidebar from './components/Sidebar.jsx'
@@ -55,6 +55,9 @@ function App() {
 
   const [correo, setCorreo] = useState('')
   const [contrasena, setContrasena] = useState('')
+  const [contrasenaActual, setContrasenaActual] = useState('')
+  const [nuevaContrasena, setNuevaContrasena] = useState('')
+  const [confirmarContrasena, setConfirmarContrasena] = useState('')
   const [usuarioSesion, setUsuarioSesion] = useState(null)
   const [mensajeError, setMensajeError] = useState('')
   const [seccion, setSeccion] = useState(obtenerSeccionInicial)
@@ -208,6 +211,27 @@ function App() {
     }
   }
 
+  // Cambio obligatorio de contraseña para cuentas iniciales o restablecidas
+  async function manejarCambioContrasena(evento) {
+    evento.preventDefault()
+    setMensajeError('')
+    setEnviando(true)
+    try {
+      await changePassword(contrasenaActual, nuevaContrasena, confirmarContrasena)
+      const usuarioActualizado = { ...usuarioSesion, debe_cambiar_password: false }
+      setUsuarioSesion(usuarioActualizado)
+      localStorage.setItem('tecnocontrol_user', JSON.stringify(usuarioActualizado))
+      setContrasenaActual('')
+      setNuevaContrasena('')
+      setConfirmarContrasena('')
+      setSeccion('dashboard')
+    } catch (error) {
+      setMensajeError(error?.message || 'No fue posible cambiar la contraseña.')
+    } finally {
+      setEnviando(false)
+    }
+  }
+
   // Cerrar sesión
   function cerrarSesion() {
     logout()
@@ -235,10 +259,14 @@ function App() {
       <div className="min-vh-100 bg-light d-flex align-items-center justify-content-center p-3">
         <div className="card shadow-sm w-100" style={{ maxWidth: '420px' }}>
           <div className="card-body p-4">
-            <h1 className="h4 fw-bold mb-1 text-center">TECNOCONTROL</h1>
-            <p className="text-muted small text-center mb-4">
-              Inicio de sesión · Taller de mecánica automotriz
-            </p>
+            <div className="text-center mb-4">
+              <img
+                src="/tecnocontrol-logo.png"
+                alt="TECNOCONTROL, Gestión de Taller Automotriz"
+                className="tc-login-logo img-fluid"
+              />
+              <p className="text-muted small mt-2 mb-0">Inicio de sesión</p>
+            </div>
 
             {mensajeError && (
               <div className="alert alert-danger py-2 small" role="alert">
@@ -284,6 +312,42 @@ function App() {
               >
                 {enviando ? 'Validando...' : 'Iniciar sesión'}
               </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  // No permitir acceso al sistema mientras la contraseña inicial esté pendiente
+  if (usuarioSesion?.debe_cambiar_password) {
+    return (
+      <div className="min-vh-100 bg-light d-flex align-items-center justify-content-center p-3">
+        <div className="card shadow-sm w-100" style={{ maxWidth: '460px' }}>
+          <div className="card-body p-4">
+            <h1 className="h4 fw-bold text-center mb-2">Actualizar contraseña</h1>
+            <p className="text-muted small text-center mb-4">
+              Por seguridad, debes reemplazar tu contraseña provisional antes de ingresar a TECNOCONTROL.
+            </p>
+            {mensajeError && <div className="alert alert-danger py-2 small" role="alert">{mensajeError}</div>}
+            <form onSubmit={manejarCambioContrasena}>
+              <div className="mb-3">
+                <label htmlFor="contrasenaActual" className="form-label">Contraseña actual</label>
+                <input id="contrasenaActual" type="password" className="form-control" value={contrasenaActual} onChange={(e) => setContrasenaActual(e.target.value)} required disabled={enviando} autoComplete="current-password" />
+              </div>
+              <div className="mb-3">
+                <label htmlFor="nuevaContrasena" className="form-label">Nueva contraseña</label>
+                <input id="nuevaContrasena" type="password" className="form-control" value={nuevaContrasena} onChange={(e) => setNuevaContrasena(e.target.value)} minLength={10} required disabled={enviando} autoComplete="new-password" />
+                <div className="form-text">Debe tener al menos 10 caracteres.</div>
+              </div>
+              <div className="mb-3">
+                <label htmlFor="confirmarContrasena" className="form-label">Confirmar nueva contraseña</label>
+                <input id="confirmarContrasena" type="password" className="form-control" value={confirmarContrasena} onChange={(e) => setConfirmarContrasena(e.target.value)} minLength={10} required disabled={enviando} autoComplete="new-password" />
+              </div>
+              <button type="submit" className="btn btn-primary w-100" disabled={enviando}>
+                {enviando ? 'Actualizando...' : 'Guardar nueva contraseña'}
+              </button>
+              <button type="button" className="btn btn-link w-100 mt-2" onClick={cerrarSesion} disabled={enviando}>Cerrar sesión</button>
             </form>
           </div>
         </div>
