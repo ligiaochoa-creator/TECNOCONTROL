@@ -9,12 +9,14 @@ import Dashboard from './pages/Dashboard.jsx'
 import ClientesVehiculos from './pages/ClientesVehiculos.jsx'
 import OrdenesServicio from './pages/OrdenesServicio.jsx'
 import Usuarios from './pages/Usuarios.jsx'
+import CatalogoServicios from './pages/CatalogoServicios.jsx'
 
 const SECCION_POR_RUTA = {
   '/dashboard': 'dashboard',
   '/clientes': 'clientes',
   '/servicios': 'servicios',
   '/usuarios': 'usuarios',
+  '/catalogo': 'catalogo',
 }
 
 const RUTA_POR_SECCION = {
@@ -22,6 +24,7 @@ const RUTA_POR_SECCION = {
   clientes: '/clientes',
   servicios: '/servicios',
   usuarios: '/usuarios',
+  catalogo: '/catalogo',
 }
 
 function normalizarRol(valor) {
@@ -120,7 +123,7 @@ function App() {
   useEffect(() => {
     function manejarPopState() {
       const seccionUrl = obtenerSeccionInicial()
-      if (seccionUrl === 'usuarios' && !esAdministrador) {
+      if ((seccionUrl === 'usuarios' || seccionUrl === 'catalogo') && !esAdministrador) {
         setSeccion('dashboard')
         return
       }
@@ -134,7 +137,7 @@ function App() {
   // Evitar que un rol no administrador se quede en /usuarios
   useEffect(() => {
     if (verificandoSesion || !autenticado) return
-    if (seccion === 'usuarios' && !esAdministrador) {
+    if ((seccion === 'usuarios' || seccion === 'catalogo') && !esAdministrador) {
       setSeccion('dashboard')
     }
   }, [autenticado, seccion, esAdministrador, verificandoSesion])
@@ -151,7 +154,7 @@ function App() {
     }
 
     const seccionEfectiva =
-      seccion === 'usuarios' && !esAdministrador ? 'dashboard' : seccion
+      (seccion === 'usuarios' || seccion === 'catalogo') && !esAdministrador ? 'dashboard' : seccion
 
     const destino = RUTA_POR_SECCION[seccionEfectiva] || '/dashboard'
     if (window.location.pathname !== destino) {
@@ -192,7 +195,7 @@ function App() {
         ''
       const esAdminLogin = normalizarRol(rolLogin) === 'administrador'
       let seccionDestino = obtenerSeccionInicial()
-      if (seccionDestino === 'usuarios' && !esAdminLogin) {
+      if ((seccionDestino === 'usuarios' || seccionDestino === 'catalogo') && !esAdminLogin) {
         seccionDestino = 'dashboard'
       }
 
@@ -382,6 +385,10 @@ function App() {
           <div className="container py-4">
             <OrdenesServicio rolActual={rolActual} usuarioId={usuarioId} />
           </div>
+        )}
+
+        {seccion === 'catalogo' && esAdministrador && (
+          <div className="container py-4"><CatalogoServicios /></div>
         )}
 
         {seccion === 'usuarios' && (

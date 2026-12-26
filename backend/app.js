@@ -7,6 +7,7 @@ const { requireAuth, requirePasswordChanged, requireRole } = require('./middlewa
 const usuariosRoutes = require('./modules/usuarios/usuarios.routes');
 const ordenesServicioRoutes = require('./modules/ordenes-servicio/ordenes-servicio.routes');
 const clientesVehiculosRoutes = require('./modules/clientes-vehiculos/clientes-vehiculos.routes');
+const catalogoServiciosRoutes = require('./modules/catalogo-servicios/catalogo.routes');
 
 const app = express();
 
@@ -31,6 +32,7 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/ordenes', ordenesServicioRoutes);
 app.use('/api/clientes-vehiculos', clientesVehiculosRoutes);
+app.use('/api/catalogo', catalogoServiciosRoutes);
 
 // Diagnóstico de BD restringido a Administrador
 app.get('/api/db-status', requireRole('Administrador'), async (req, res) => {

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  buscarClientes,
   crearCliente,
   crearVehiculo,
   listarClientesVehiculos,
 } from '../services/clientesVehiculosService.js';
+import './ClientesVehiculos.css';
 
 function normalizarRol(valor) {
   return (valor || '').trim().toLowerCase();
@@ -17,8 +17,18 @@ function formatearFecha(fecha) {
   return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : valor;
 }
 
+function iniciales(nombre) {
+  return String(nombre || '')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((parte) => parte[0]?.toUpperCase() || '')
+    .join('') || 'CL';
+}
+
 function ClientesVehiculos({ rolActual = 'Consulta' }) {
   const puedeRegistrar = ['administrador', 'recepcionista'].includes(normalizarRol(rolActual));
+
   const [clientes, setClientes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [guardandoCliente, setGuardandoCliente] = useState(false);
@@ -27,11 +37,9 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
   const [exito, setExito] = useState('');
   const [busqueda, setBusqueda] = useState('');
   const [clienteSeleccionadoId, setClienteSeleccionadoId] = useState('');
-  const [busquedaClienteVehiculo, setBusquedaClienteVehiculo] = useState('');
-  const [resultadosCliente, setResultadosCliente] = useState([]);
-  const [buscandoCliente, setBuscandoCliente] = useState(false);
-  const [mostrarResultadosCliente, setMostrarResultadosCliente] = useState(false);
   const [vehiculoSeleccionadoId, setVehiculoSeleccionadoId] = useState(null);
+  const [modalActivo, setModalActivo] = useState(null);
+  const modalRef = useRef(null);
 
   const [documento, setDocumento] = useState('');
   const [nombres, setNombres] = useState('');
@@ -50,10 +58,11 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
     try {
       const resultado = await listarClientesVehiculos();
       setClientes(resultado);
-      setClienteSeleccionadoId((actual) => {
-        if (actual && resultado.some((c) => String(c.id) === String(actual))) return actual;
-        return resultado.length ? String(resultado[0].id) : '';
-      });
+      setClienteSeleccionadoId((actual) => (
+        actual && resultado.some((cliente) => String(cliente.id) === String(actual))
+          ? actual
+          : ''
+      ));
     } catch (err) {
       setError(err.message || 'No fue posible consultar clientes y vehículos.');
     } finally {
@@ -62,38 +71,46 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
   }, []);
 
   useEffect(() => {
-    cargarDatos();
+    const tarea = window.setTimeout(() => cargarDatos(), 0);
+    return () => window.clearTimeout(tarea);
   }, [cargarDatos]);
 
   useEffect(() => {
-    const termino = busquedaClienteVehiculo.trim();
-    if (termino.length < 2) {
-      setResultadosCliente([]);
-      setBuscandoCliente(false);
-      return undefined;
+    if (!modalActivo) return undefined;
+
+    const overflowAnterior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    modalRef.current?.querySelector('[data-modal-initial-focus]')?.focus();
+
+    function manejarTeclado(evento) {
+      if (evento.key === 'Escape') {
+        setModalActivo(null);
+        return;
+      }
+
+      if (evento.key !== 'Tab' || !modalRef.current) return;
+      const controles = modalRef.current.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      const primero = controles[0];
+      const ultimo = controles[controles.length - 1];
+      if (!primero || !ultimo) return;
+
+      if (evento.shiftKey && document.activeElement === primero) {
+        evento.preventDefault();
+        ultimo.focus();
+      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+        evento.preventDefault();
+        primero.focus();
+      }
     }
 
-    let cancelado = false;
-    const temporizador = setTimeout(async () => {
-      setBuscandoCliente(true);
-      try {
-        const coincidencias = await buscarClientes(termino);
-        if (!cancelado) setResultadosCliente(coincidencias);
-      } catch (err) {
-        if (!cancelado) {
-          setResultadosCliente([]);
-          setError(err.message || 'No fue posible buscar clientes.');
-        }
-      } finally {
-        if (!cancelado) setBuscandoCliente(false);
-      }
-    }, 300);
-
+    window.addEventListener('keydown', manejarTeclado);
     return () => {
-      cancelado = true;
-      clearTimeout(temporizador);
+      document.body.style.overflow = overflowAnterior;
+      window.removeEventListener('keydown', manejarTeclado);
     };
-  }, [busquedaClienteVehiculo]);
+  }, [modalActivo]);
 
   const clientesFiltrados = useMemo(() => {
     const texto = busqueda.trim().toLowerCase();
@@ -101,22 +118,50 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
     return clientes.filter((cliente) => {
       const datosCliente = `${cliente.documento} ${cliente.cliente} ${cliente.telefono} ${cliente.correo}`.toLowerCase();
       const coincideCliente = datosCliente.includes(texto);
-      const coincideVehiculo = cliente.vehiculos.some((v) =>
-        `${v.placa} ${v.marca} ${v.linea} ${v.modelo}`.toLowerCase().includes(texto)
+      const coincideVehiculo = (cliente.vehiculos || []).some((vehiculo) =>
+        `${vehiculo.placa} ${vehiculo.marca} ${vehiculo.linea} ${vehiculo.modelo}`.toLowerCase().includes(texto)
       );
       return coincideCliente || coincideVehiculo;
     });
   }, [clientes, busqueda]);
 
-  const clienteSeleccionado = clientes.find((c) => String(c.id) === String(clienteSeleccionadoId)) || null;
+  const clienteSeleccionado = clientes.find(
+    (cliente) => String(cliente.id) === String(clienteSeleccionadoId)
+  ) || null;
   const vehiculosCliente = clienteSeleccionado?.vehiculos || [];
-  const vehiculoSeleccionado = vehiculosCliente.find((v) => v.id === vehiculoSeleccionadoId) || vehiculosCliente[0] || null;
+  const vehiculoSeleccionado = vehiculosCliente.find(
+    (vehiculo) => String(vehiculo.id) === String(vehiculoSeleccionadoId)
+  ) || vehiculosCliente[0] || null;
 
-  useEffect(() => {
-    if (!vehiculosCliente.some((v) => v.id === vehiculoSeleccionadoId)) {
-      setVehiculoSeleccionadoId(vehiculosCliente[0]?.id ?? null);
+  const totalVehiculos = useMemo(
+    () => clientes.reduce((total, cliente) => total + (cliente.vehiculos?.length || 0), 0),
+    [clientes]
+  );
+
+  function abrirNuevoCliente() {
+    setError('');
+    setExito('');
+    setDocumento('');
+    setNombres('');
+    setApellidos('');
+    setTelefono('');
+    setCorreo('');
+    setModalActivo('cliente');
+  }
+
+  function abrirNuevoVehiculo() {
+    if (!clienteSeleccionado) {
+      setError('Selecciona primero un cliente para asociarle un vehículo.');
+      return;
     }
-  }, [clienteSeleccionadoId, clientes, vehiculoSeleccionadoId, vehiculosCliente]);
+    setError('');
+    setExito('');
+    setPlaca('');
+    setMarca('');
+    setLinea('');
+    setModelo('');
+    setModalActivo('vehiculo');
+  }
 
   async function guardarCliente(evento) {
     evento.preventDefault();
@@ -124,15 +169,23 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
     setExito('');
     setGuardandoCliente(true);
     try {
-      const resultado = await crearCliente({ documento, nombres, apellidos, telefono, correo });
+      const resultado = await crearCliente({
+        documento: documento.trim(),
+        nombres: nombres.trim(),
+        apellidos: apellidos.trim(),
+        telefono: telefono.trim(),
+        correo: correo.trim(),
+      });
       const nuevoId = resultado?.cliente?.id;
+      const actualizados = await listarClientesVehiculos();
+      setClientes(actualizados);
+      if (nuevoId) setClienteSeleccionadoId(String(nuevoId));
       setDocumento('');
       setNombres('');
       setApellidos('');
       setTelefono('');
       setCorreo('');
-      await cargarDatos();
-      if (nuevoId) setClienteSeleccionadoId(String(nuevoId));
+      setModalActivo(null);
       setExito(resultado?.message || 'Cliente registrado correctamente.');
     } catch (err) {
       setError(err.message || 'No fue posible registrar el cliente.');
@@ -143,25 +196,33 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
 
   async function guardarVehiculo(evento) {
     evento.preventDefault();
+    if (!clienteSeleccionado?.id) {
+      setError('Selecciona un cliente antes de registrar el vehículo.');
+      return;
+    }
+
     setError('');
     setExito('');
     setGuardandoVehiculo(true);
     try {
       const resultado = await crearVehiculo({
-        id_cliente: Number(clienteSeleccionadoId),
-        placa,
-        marca,
-        linea,
+        id_cliente: Number(clienteSeleccionado.id),
+        placa: placa.trim().toUpperCase(),
+        marca: marca.trim(),
+        linea: linea.trim(),
         modelo: Number(modelo),
       });
       const nuevoId = resultado?.vehiculo?.id;
+      const actualizados = await listarClientesVehiculos();
+      setClientes(actualizados);
+      setClienteSeleccionadoId(String(clienteSeleccionado.id));
+      if (nuevoId !== undefined && nuevoId !== null) setVehiculoSeleccionadoId(String(nuevoId));
       setPlaca('');
       setMarca('');
       setLinea('');
       setModelo('');
-      await cargarDatos();
-      if (nuevoId) setVehiculoSeleccionadoId(nuevoId);
-      setExito(resultado?.message || 'Vehículo registrado correctamente.');
+      setModalActivo('detalle');
+      setExito(resultado?.message || 'Vehículo asociado al cliente correctamente.');
     } catch (err) {
       setError(err.message || 'No fue posible registrar el vehículo.');
     } finally {
@@ -169,185 +230,315 @@ function ClientesVehiculos({ rolActual = 'Consulta' }) {
     }
   }
 
+  function abrirFicha(cliente) {
+    setClienteSeleccionadoId(String(cliente.id));
+    setVehiculoSeleccionadoId(cliente.vehiculos?.[0]?.id ?? null);
+    setError('');
+    setModalActivo('detalle');
+  }
+
+  function cerrarModal() {
+    setModalActivo(null);
+  }
+
   return (
-    <div className="row g-4">
+    <div className="cv-page">
+      <header className="cv-page-header">
+        <div>
+          <span className="cv-eyebrow">DIRECTORIO DEL TALLER</span>
+          <h1>Clientes y vehículos</h1>
+          <p>Administra la información de tus clientes y los vehículos asociados.</p>
+        </div>
+        {puedeRegistrar && (
+          <button type="button" className="cv-primary-button" onClick={abrirNuevoCliente}>
+            <span aria-hidden="true">＋</span> Nuevo cliente
+          </button>
+        )}
+      </header>
+
       {(error || exito) && (
-        <div className="col-12">
-          {error && <div className="alert alert-danger py-2 mb-2" role="alert">{error}</div>}
-          {exito && <div className="alert alert-success py-2 mb-0" role="status">{exito}</div>}
+        <div className={`cv-alert ${error ? 'cv-alert--error' : 'cv-alert--success'}`} role={error ? 'alert' : 'status'}>
+          <span>{error || exito}</span>
+          <button type="button" onClick={() => { setError(''); setExito(''); }} aria-label="Cerrar mensaje">×</button>
         </div>
       )}
 
-      {puedeRegistrar && (
-        <>
-          <div className="col-12 col-xl-4">
-            <div className="card shadow-sm mb-4">
-              <div className="card-body">
-                <h2 className="h5 mb-3">Registrar cliente</h2>
+      <section className="cv-stats" aria-label="Resumen de clientes y vehículos">
+        <article className="cv-stat-card">
+          <span className="cv-stat-icon cv-stat-icon--blue" aria-hidden="true">♙</span>
+          <div><strong>{clientes.length}</strong><span>Clientes registrados</span></div>
+        </article>
+        <article className="cv-stat-card">
+          <span className="cv-stat-icon cv-stat-icon--teal" aria-hidden="true">▣</span>
+          <div><strong>{totalVehiculos}</strong><span>Vehículos asociados</span></div>
+        </article>
+        <article className="cv-stat-card cv-stat-card--note">
+          <span className="cv-stat-icon cv-stat-icon--slate" aria-hidden="true">⌕</span>
+          <div><strong>{clientesFiltrados.length}</strong><span>Resultados de búsqueda</span></div>
+        </article>
+      </section>
+
+      <section className="cv-panel">
+        <div className="cv-panel-header">
+          <div>
+            <span className="cv-eyebrow">BASE DE CLIENTES</span>
+            <h2>Clientes registrados <span>({clientesFiltrados.length})</span></h2>
+          </div>
+          <div className="cv-panel-actions">
+            <label className="cv-search">
+              <span aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                placeholder="Buscar por documento, nombre, teléfono o placa..."
+                value={busqueda}
+                onChange={(evento) => setBusqueda(evento.target.value)}
+                aria-label="Buscar clientes o vehículos"
+              />
+              {busqueda && <button type="button" onClick={() => setBusqueda('')} aria-label="Limpiar búsqueda">×</button>}
+            </label>
+            {puedeRegistrar && (
+              <button
+                type="button"
+                className="cv-secondary-button"
+                onClick={abrirNuevoVehiculo}
+                disabled={!clienteSeleccionado}
+                title={!clienteSeleccionado ? 'Selecciona un cliente desde Ver ficha para registrar un vehículo' : 'Registrar vehículo al cliente seleccionado'}
+              >
+                ＋ Registrar vehículo
+              </button>
+            )}
+          </div>
+        </div>
+
+        {cargando ? (
+          <div className="cv-loading"><span className="cv-spinner" /> Cargando clientes y vehículos...</div>
+        ) : (
+          <div className="cv-table-wrap">
+            <table className="cv-table">
+              <thead>
+                <tr>
+                  <th>Documento</th>
+                  <th>Cliente</th>
+                  <th>Teléfono</th>
+                  <th>Correo electrónico</th>
+                  <th>Vehículos</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clientesFiltrados.map((cliente) => (
+                  <tr key={cliente.id}>
+                    <td><span className="cv-document">{cliente.documento}</span></td>
+                    <td>
+                      <div className="cv-person-cell">
+                        <span className="cv-avatar">{iniciales(cliente.cliente)}</span>
+                        <strong>{cliente.cliente}</strong>
+                      </div>
+                    </td>
+                    <td>{cliente.telefono || <span className="cv-muted">No registrado</span>}</td>
+                    <td>{cliente.correo || <span className="cv-muted">No registrado</span>}</td>
+                    <td><span className="cv-count">{cliente.vehiculos?.length || 0}</span></td>
+                    <td>
+                      <button type="button" className="cv-view-button" onClick={() => abrirFicha(cliente)}>
+                        Ver ficha <span aria-hidden="true">→</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {!clientesFiltrados.length && (
+                  <tr><td colSpan="6" className="cv-empty-cell">
+                    <span className="cv-empty-icon" aria-hidden="true">⌕</span>
+                    <strong>{busqueda ? 'No encontramos coincidencias' : 'Todavía no hay clientes registrados'}</strong>
+                    <span>{busqueda ? 'Prueba con otro documento, nombre o placa.' : 'Registra el primer cliente para comenzar a asociar vehículos.'}</span>
+                    {!busqueda && puedeRegistrar && <button type="button" className="cv-primary-button cv-primary-button--small" onClick={abrirNuevoCliente}>＋ Nuevo cliente</button>}
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <footer className="cv-panel-footer">
+          <span>Mostrando {clientesFiltrados.length} de {clientes.length} clientes</span>
+          <button type="button" className="cv-refresh-button" onClick={cargarDatos} disabled={cargando}>↻ Actualizar</button>
+        </footer>
+      </section>
+
+      {modalActivo && (
+        <div
+          className="cv-modal-backdrop"
+          onMouseDown={(evento) => {
+            if (evento.target === evento.currentTarget && !guardandoCliente && !guardandoVehiculo) cerrarModal();
+          }}
+        >
+          <section
+            className={`cv-modal ${modalActivo === 'detalle' ? 'cv-modal--detail' : 'cv-modal--form'}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cv-modal-title"
+            ref={modalRef}
+          >
+            {modalActivo === 'cliente' && (
+              <>
+                <header className="cv-modal-header">
+                  <div>
+                    <span className="cv-eyebrow">NUEVO REGISTRO</span>
+                    <h2 id="cv-modal-title">Registrar cliente</h2>
+                    <p>Ingresa los datos básicos de la persona.</p>
+                  </div>
+                  <button type="button" className="cv-modal-close" onClick={cerrarModal} aria-label="Cerrar" data-modal-initial-focus>×</button>
+                </header>
                 <form onSubmit={guardarCliente}>
-                  <div className="mb-3">
-                    <label htmlFor="cliDocumento" className="form-label">Documento *</label>
-                    <input id="cliDocumento" className="form-control" inputMode="numeric" value={documento} onChange={(e) => setDocumento(e.target.value)} required disabled={guardandoCliente} />
+                  <div className="cv-modal-body">
+                    <div className="cv-form-grid">
+                      <label className="cv-form-field">
+                        <span>Documento <em>*</em></span>
+                        <input className="cv-input" inputMode="numeric" pattern="[0-9]+" value={documento} onChange={(e) => setDocumento(e.target.value.replace(/\D/g, ''))} maxLength={10} required disabled={guardandoCliente} placeholder="Número de documento" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Nombres <em>*</em></span>
+                        <input className="cv-input" value={nombres} onChange={(e) => setNombres(e.target.value)} maxLength={100} required disabled={guardandoCliente} placeholder="Nombres del cliente" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Apellidos <em>*</em></span>
+                        <input className="cv-input" value={apellidos} onChange={(e) => setApellidos(e.target.value)} maxLength={100} required disabled={guardandoCliente} placeholder="Apellidos del cliente" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Teléfono</span>
+                        <input className="cv-input" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={30} disabled={guardandoCliente} placeholder="Número de contacto" />
+                      </label>
+                      <label className="cv-form-field cv-form-field--full">
+                        <span>Correo electrónico</span>
+                        <input className="cv-input" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={100} disabled={guardandoCliente} placeholder="correo@ejemplo.com" />
+                      </label>
+                    </div>
                   </div>
-                  <div className="mb-3">
-                    <label htmlFor="cliNombres" className="form-label">Nombres *</label>
-                    <input id="cliNombres" className="form-control" value={nombres} onChange={(e) => setNombres(e.target.value)} required maxLength={100} disabled={guardandoCliente} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="cliApellidos" className="form-label">Apellidos *</label>
-                    <input id="cliApellidos" className="form-control" value={apellidos} onChange={(e) => setApellidos(e.target.value)} required maxLength={100} disabled={guardandoCliente} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="cliTelefono" className="form-label">Teléfono</label>
-                    <input id="cliTelefono" className="form-control" value={telefono} onChange={(e) => setTelefono(e.target.value)} maxLength={30} disabled={guardandoCliente} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="cliCorreo" className="form-label">Correo electrónico</label>
-                    <input id="cliCorreo" type="email" className="form-control" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={100} disabled={guardandoCliente} />
-                  </div>
-                  <button type="submit" className="btn btn-primary w-100" disabled={guardandoCliente}>
-                    {guardandoCliente ? 'Guardando...' : 'Guardar cliente'}
-                  </button>
+                  <footer className="cv-modal-footer">
+                    <button type="button" className="cv-secondary-button" onClick={cerrarModal} disabled={guardandoCliente}>Cancelar</button>
+                    <button type="submit" className="cv-primary-button" disabled={guardandoCliente}>
+                      {guardandoCliente ? 'Guardando...' : 'Guardar cliente'}
+                    </button>
+                  </footer>
                 </form>
-              </div>
-            </div>
+              </>
+            )}
 
-            <div className="card shadow-sm">
-              <div className="card-body">
-                <h2 className="h5 mb-3">Registrar vehículo</h2>
+            {modalActivo === 'vehiculo' && (
+              <>
+                <header className="cv-modal-header">
+                  <div>
+                    <span className="cv-eyebrow">ASOCIACIÓN DE VEHÍCULO</span>
+                    <h2 id="cv-modal-title">Registrar vehículo</h2>
+                    <p>El vehículo quedará asociado al cliente seleccionado.</p>
+                  </div>
+                  <button type="button" className="cv-modal-close" onClick={cerrarModal} aria-label="Cerrar" data-modal-initial-focus>×</button>
+                </header>
                 <form onSubmit={guardarVehiculo}>
-                  <div className="mb-3 position-relative">
-                    <label htmlFor="vehCliente" className="form-label">Cliente asociado *</label>
-                    <input
-                      id="vehCliente"
-                      type="search"
-                      className="form-control"
-                      placeholder="Buscar por nombre o documento..."
-                      value={busquedaClienteVehiculo}
-                      onChange={(e) => {
-                        setBusquedaClienteVehiculo(e.target.value);
-                        setClienteSeleccionadoId('');
-                        setMostrarResultadosCliente(true);
-                      }}
-                      onFocus={() => setMostrarResultadosCliente(true)}
-                      onBlur={() => setTimeout(() => setMostrarResultadosCliente(false), 150)}
-                      autoComplete="off"
-                      required={!clienteSeleccionadoId}
-                      disabled={guardandoVehiculo}
-                    />
-                    {clienteSeleccionadoId && (
-                      <div className="form-text text-success">
-                        Cliente seleccionado: {busquedaClienteVehiculo}
-                        <button type="button" className="btn btn-link btn-sm p-0 ms-2" onClick={() => { setClienteSeleccionadoId(''); setBusquedaClienteVehiculo(''); setResultadosCliente([]); }}>Cambiar</button>
-                      </div>
-                    )}
-                    {!clienteSeleccionadoId && mostrarResultadosCliente && busquedaClienteVehiculo.trim().length >= 2 && (
-                      <div className="list-group position-absolute w-100 shadow" style={{ zIndex: 10, maxHeight: '240px', overflowY: 'auto' }}>
-                        {buscandoCliente ? (
-                          <div className="list-group-item small text-muted">Buscando clientes...</div>
-                        ) : resultadosCliente.length ? resultadosCliente.map((c) => (
-                          <button key={c.id} type="button" className="list-group-item list-group-item-action text-start" onMouseDown={(e) => e.preventDefault()} onClick={() => {
-                            setClienteSeleccionadoId(String(c.id));
-                            setBusquedaClienteVehiculo(`${c.cliente} · ${c.documento}`);
-                            setMostrarResultadosCliente(false);
-                            setError('');
-                          }}>
-                            <span className="fw-semibold d-block">{c.cliente}</span>
-                            <small className="text-muted">Documento: {c.documento}{c.telefono ? ` · Teléfono: ${c.telefono}` : ''}</small>
-                          </button>
-                        )) : (
-                          <div className="list-group-item small text-muted">No se encontraron clientes con ese dato.</div>
-                        )}
-                      </div>
-                    )}
-                    {!clientes.length && !cargando && <div className="form-text">Primero debes registrar un cliente.</div>}
-                    <div className="form-text">Escribe al menos 2 caracteres para buscar. Se muestran máximo 10 coincidencias.</div>
+                  <div className="cv-modal-body">
+                    <div className="cv-selected-client">
+                      <span className="cv-avatar">{iniciales(clienteSeleccionado?.cliente)}</span>
+                      <div><strong>{clienteSeleccionado?.cliente}</strong><span>Documento: {clienteSeleccionado?.documento}</span></div>
+                    </div>
+                    <div className="cv-form-grid cv-form-grid--vehicle">
+                      <label className="cv-form-field">
+                        <span>Placa <em>*</em></span>
+                        <input className="cv-input cv-input--uppercase" value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} maxLength={20} required disabled={guardandoVehiculo} placeholder="Ej. ABC123" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Marca <em>*</em></span>
+                        <input className="cv-input" value={marca} onChange={(e) => setMarca(e.target.value)} maxLength={20} required disabled={guardandoVehiculo} placeholder="Ej. Mazda" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Línea <em>*</em></span>
+                        <input className="cv-input" value={linea} onChange={(e) => setLinea(e.target.value)} maxLength={50} required disabled={guardandoVehiculo} placeholder="Ej. 3 Touring" />
+                      </label>
+                      <label className="cv-form-field">
+                        <span>Año del modelo <em>*</em></span>
+                        <input className="cv-input" type="number" min="1900" max="2100" step="1" value={modelo} onChange={(e) => setModelo(e.target.value)} required disabled={guardandoVehiculo} placeholder="Ej. 2022" />
+                      </label>
+                    </div>
                   </div>
-                  <div className="mb-3">
-                    <label htmlFor="vehPlaca" className="form-label">Placa *</label>
-                    <input id="vehPlaca" className="form-control text-uppercase" value={placa} onChange={(e) => setPlaca(e.target.value.toUpperCase())} required maxLength={20} disabled={guardandoVehiculo} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="vehMarca" className="form-label">Marca *</label>
-                    <input id="vehMarca" className="form-control" value={marca} onChange={(e) => setMarca(e.target.value)} required maxLength={20} disabled={guardandoVehiculo} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="vehLinea" className="form-label">Línea *</label>
-                    <input id="vehLinea" className="form-control" value={linea} onChange={(e) => setLinea(e.target.value)} required maxLength={50} disabled={guardandoVehiculo} />
-                  </div>
-                  <div className="mb-3">
-                    <label htmlFor="vehModelo" className="form-label">Año del modelo *</label>
-                    <input id="vehModelo" type="number" min="1900" max="2100" className="form-control" value={modelo} onChange={(e) => setModelo(e.target.value)} required disabled={guardandoVehiculo} />
-                  </div>
-                  <button type="submit" className="btn btn-primary w-100" disabled={!clienteSeleccionadoId || guardandoVehiculo}>
-                    {guardandoVehiculo ? 'Guardando...' : 'Guardar vehículo'}
-                  </button>
+                  <footer className="cv-modal-footer">
+                    <button type="button" className="cv-secondary-button" onClick={cerrarModal} disabled={guardandoVehiculo}>Cancelar</button>
+                    <button type="submit" className="cv-primary-button" disabled={guardandoVehiculo || !clienteSeleccionado}>
+                      {guardandoVehiculo ? 'Guardando...' : 'Guardar vehículo'}
+                    </button>
+                  </footer>
                 </form>
-              </div>
-            </div>
-          </div>
-        </>
+              </>
+            )}
+
+            {modalActivo === 'detalle' && clienteSeleccionado && (
+              <>
+                <header className="cv-modal-header">
+                  <div>
+                    <span className="cv-eyebrow">FICHA DEL CLIENTE</span>
+                    <h2 id="cv-modal-title">{clienteSeleccionado.cliente}</h2>
+                    <p>Documento {clienteSeleccionado.documento} · {vehiculosCliente.length} vehículo(s) asociado(s)</p>
+                  </div>
+                  <button type="button" className="cv-modal-close" onClick={cerrarModal} aria-label="Cerrar" data-modal-initial-focus>×</button>
+                </header>
+                <div className="cv-modal-body cv-detail-body">
+                  <div className="cv-client-summary">
+                    <div><span>Teléfono</span><strong>{clienteSeleccionado.telefono || 'No registrado'}</strong></div>
+                    <div><span>Correo electrónico</span><strong>{clienteSeleccionado.correo || 'No registrado'}</strong></div>
+                  </div>
+                  <div className="cv-detail-heading">
+                    <div><h3>Vehículos asociados</h3><p>Selecciona un vehículo para consultar su historial.</p></div>
+                    {puedeRegistrar && <button type="button" className="cv-primary-button cv-primary-button--small" onClick={abrirNuevoVehiculo}>＋ Registrar vehículo</button>}
+                  </div>
+
+                  {vehiculosCliente.length ? (
+                    <div className="cv-vehicle-grid">
+                      {vehiculosCliente.map((vehiculo) => (
+                        <button
+                          type="button"
+                          key={vehiculo.id}
+                          className={`cv-vehicle-card ${String(vehiculoSeleccionado?.id) === String(vehiculo.id) ? 'is-selected' : ''}`}
+                          onClick={() => setVehiculoSeleccionadoId(vehiculo.id)}
+                        >
+                          <span className="cv-vehicle-icon" aria-hidden="true">▣</span>
+                          <span className="cv-vehicle-info"><strong>{vehiculo.placa}</strong><small>{vehiculo.marca} · {vehiculo.linea}</small><small>Modelo {vehiculo.modelo}</small></span>
+                          <span className="cv-vehicle-count">{vehiculo.historial?.length || 0} servicios</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="cv-empty-vehicle">
+                      <strong>Este cliente aún no tiene vehículos.</strong>
+                      <span>Registra un vehículo para comenzar a llevar su historial de servicios.</span>
+                    </div>
+                  )}
+
+                  {vehiculoSeleccionado && (
+                    <section className="cv-history-panel">
+                      <div className="cv-detail-heading cv-detail-heading--history">
+                        <div><h3>Historial de servicios · {vehiculoSeleccionado.placa}</h3><p>{vehiculoSeleccionado.marca} {vehiculoSeleccionado.linea} · Modelo {vehiculoSeleccionado.modelo}</p></div>
+                        <span className="cv-history-count">{vehiculoSeleccionado.historial?.length || 0}</span>
+                      </div>
+                      {vehiculoSeleccionado.historial?.length ? (
+                        <ol className="cv-history-list">
+                          {vehiculoSeleccionado.historial.map((item) => (
+                            <li key={item.id}>
+                              <span className="cv-history-dot" />
+                              <div><strong>Orden #{item.id}</strong><time>{formatearFecha(item.fecha)}</time><p>{item.servicio}</p><span className="cv-history-status">{item.estado}</span></div>
+                            </li>
+                          ))}
+                        </ol>
+                      ) : (
+                        <div className="cv-muted-empty">Este vehículo aún no tiene servicios registrados en el historial.</div>
+                      )}
+                    </section>
+                  )}
+                </div>
+                <footer className="cv-modal-footer">
+                  <button type="button" className="cv-secondary-button" onClick={cerrarModal}>Cerrar ficha</button>
+                </footer>
+              </>
+            )}
+          </section>
+        </div>
       )}
-
-      <div className={puedeRegistrar ? 'col-12 col-xl-8' : 'col-12'}>
-        <div className="card shadow-sm mb-4">
-          <div className="card-body">
-            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-              <div className="d-flex align-items-center gap-2">
-                <h2 className="h5 mb-0">Clientes registrados ({clientesFiltrados.length})</h2>
-                {!puedeRegistrar && <span className="badge bg-secondary">Solo consulta</span>}
-              </div>
-              <input type="search" className="form-control form-control-sm" style={{ maxWidth: '280px' }} placeholder="Buscar por documento, cliente o placa..." value={busqueda} onChange={(e) => setBusqueda(e.target.value)} />
-            </div>
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
-                  <tr><th>Documento</th><th>Cliente</th><th>Teléfono</th><th>Vehículos</th><th>Acción</th></tr>
-                </thead>
-                <tbody>
-                  {cargando ? (
-                    <tr><td colSpan="5" className="text-center text-muted py-3">Cargando clientes...</td></tr>
-                  ) : clientesFiltrados.map((c) => (
-                    <tr key={c.id} className={String(c.id) === String(clienteSeleccionadoId) ? 'table-active' : ''}>
-                      <td>{c.documento}</td><td className="fw-semibold">{c.cliente}</td><td>{c.telefono || 'Sin teléfono'}</td><td>{c.vehiculos.length}</td>
-                      <td><button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setClienteSeleccionadoId(String(c.id))}>Ver vehículos</button></td>
-                    </tr>
-                  ))}
-                  {!cargando && clientesFiltrados.length === 0 && <tr><td colSpan="5" className="text-center text-muted py-3">No hay clientes registrados que coincidan con la búsqueda.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <div className="card shadow-sm mb-4">
-          <div className="card-body">
-            <h2 className="h5 mb-3">Vehículos {clienteSeleccionado ? `de ${clienteSeleccionado.cliente}` : ''}</h2>
-            {!clienteSeleccionado ? <p className="text-muted mb-0">Selecciona un cliente para consultar sus vehículos.</p> : vehiculosCliente.length === 0 ? <p className="text-muted mb-0">Este cliente aún no tiene vehículos registrados.</p> : (
-              <div className="table-responsive">
-                <table className="table table-hover align-middle mb-0">
-                  <thead className="table-light"><tr><th>Placa</th><th>Marca</th><th>Línea</th><th>Modelo</th><th>Historial</th></tr></thead>
-                  <tbody>{vehiculosCliente.map((v) => <tr key={v.id} className={vehiculoSeleccionado?.id === v.id ? 'table-active' : ''}>
-                    <td className="fw-semibold">{v.placa}</td><td>{v.marca}</td><td>{v.linea}</td><td>{v.modelo}</td>
-                    <td><button type="button" className="btn btn-sm btn-outline-primary" onClick={() => setVehiculoSeleccionadoId(v.id)}>Ver ({v.historial.length})</button></td>
-                  </tr>)}</tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="card shadow-sm">
-          <div className="card-body">
-            <h2 className="h6 fw-bold mb-3">Historial cronológico de servicios{vehiculoSeleccionado ? ` · ${vehiculoSeleccionado.placa} (${clienteSeleccionado?.cliente || ''})` : ''}</h2>
-            {!vehiculoSeleccionado ? <p className="text-muted small mb-0">Selecciona un vehículo para consultar su historial.</p> : vehiculoSeleccionado.historial.length === 0 ? <p className="text-muted small mb-0">Este vehículo aún no tiene servicios registrados en el historial.</p> : (
-              <ul className="list-group list-group-flush">{vehiculoSeleccionado.historial.map((h) => <li key={h.id} className="list-group-item d-flex justify-content-between align-items-center px-0">
-                <div><span className="fw-semibold me-2">{formatearFecha(h.fecha)}</span><span>{h.servicio}</span></div><span className="badge bg-secondary">{h.estado}</span>
-              </li>)}</ul>
-            )}
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
