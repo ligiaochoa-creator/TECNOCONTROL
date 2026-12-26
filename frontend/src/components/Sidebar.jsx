@@ -4,6 +4,7 @@ import {
   CarFront,
   ClipboardList,
   Users,
+  Wrench,
   LogOut,
   UserCircle
 } from 'lucide-react';
@@ -26,12 +27,12 @@ function Sidebar({
       : []),
     { id: 'servicios', nombre: 'Órdenes de servicio', icono: ClipboardList },
     ...(esAdministrador
-      ? [{ id: 'usuarios', nombre: 'Usuarios', icono: Users }]
+      ? [{ id: 'catalogo', nombre: 'Catálogo de servicios', icono: Wrench }, { id: 'usuarios', nombre: 'Usuarios', icono: Users }]
       : [])
   ];
 
   function manejarNavegacion(id) {
-    if (id === 'usuarios' && !esAdministrador) {
+    if ((id === 'usuarios' || id === 'catalogo') && !esAdministrador) {
       setSeccion('dashboard');
       return;
     }

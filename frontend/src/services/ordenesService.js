@@ -1,4 +1,5 @@
 import { apiFetch } from './api.js';
+import { listarCatalogoServicios, obtenerConfiguracionTaller } from './catalogoServiciosService.js';
 
 function normalizarOrden(raw) {
   return {
@@ -6,6 +7,7 @@ function normalizarOrden(raw) {
     placa: raw?.placa ?? raw?.vehiculo_placa ?? '',
     cliente: raw?.cliente ?? raw?.nombre_cliente ?? '',
     diagnostico: raw?.diagnostico ?? raw?.descripcion ?? '',
+    fechaIngreso: raw?.fecha_ingreso ?? raw?.fechaIngreso ?? null,
     // Se conserva el código de MySQL para las operaciones y la etiqueta para mostrar.
     estadoCodigo: raw?.estadoCodigo ?? raw?.estado_codigo ?? raw?.estado ?? 'REGISTRADA',
     estado: raw?.estado ?? 'Registrada',
@@ -107,3 +109,19 @@ export async function agregarRepuestoCliente(idOrden, payload) {
     method: 'POST', body: JSON.stringify(payload),
   });
 }
+
+export async function crearCotizacionOrden(idOrden, payload) {
+  return apiFetch(`/api/ordenes/${idOrden}/cotizacion`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function responderCotizacionOrden(idOrden, idCotizacion, payload) {
+  return apiFetch(`/api/ordenes/${idOrden}/cotizacion/${idCotizacion}/respuesta`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export { listarCatalogoServicios, obtenerConfiguracionTaller };

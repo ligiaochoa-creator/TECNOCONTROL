@@ -1,23 +1,27 @@
 /* ============================================================================
-   TECNOCONTROL | COPIA DE PRUEBA - NO ES EL SCRIPT OFICIAL
-   Motor: MySQL 8.0.16 o superior (preparado para MySQL 8.0.46)
-   Base: tecnocontrol_db
+   TECNOCONTROL | SCRIPT MAESTRO DE BASE DE DATOS
+   Motor requerido: MySQL 8.0.16 o superior
+   Base de datos: tecnocontrol_db
 
    CONTENIDO
-   - Tablas principales del sistema.
-   - Relacion cliente-vehiculo.
-   - Historial de ordenes y repuestos aportados por el cliente.
-   - Catalogos iniciales de 4 roles y 7 estados de servicio.
+   - Estructura principal: roles, usuarios, clientes y vehiculos.
+   - Ordenes de servicio, asignaciones e historial.
+   - Repuestos aportados por el cliente.
+   - Catalogo de servicios y tarifa por hora configurable.
+   - Cotizaciones iniciales y adicionales de mano de obra.
    - Restricciones, indices, claves foraneas y triggers de negocio.
-   - Indicador de cambio obligatorio de contrasena.
 
-   IMPORTANTE: ESTE ES UN SCRIPT DE PRUEBA EN UNA BASE TEMPORAL.
-   Elimina y vuelve a crear las tablas SOLO de tecnocontrol_db. Si se ejecuta
-   sobre una base que ya contiene informacion, BORRARA esos registros.
-   Antes de ejecutarlo sobre una base existente, realizar un respaldo.
+   ADVERTENCIA: SCRIPT DE INSTALACION LIMPIA / RECONSTRUCCION.
+   Este archivo ELIMINA las tablas del proyecto existentes en tecnocontrol_db
+   y las crea nuevamente. Se perderan los registros almacenados en ellas.
+   Ejecutar solamente en una base nueva o despues de realizar un respaldo
+   y confirmar que se puede borrar la informacion existente.
+
+   Para actualizar una base que ya contiene informacion, NO ejecutar este
+   script. Se requiere una migracion aditiva independiente.
 
    No incluye usuarios, clientes, vehiculos ni ordenes de prueba.
-   El administrador inicial lo crea el backend con ADMIN_INITIAL_PASSWORD
+   El administrador inicial lo crea el backend mediante ADMIN_INITIAL_PASSWORD
    definido en backend/.env. La contrasena se almacena mediante bcrypt.
    Los usuarios nuevos quedan con debe_cambiar_password = 1.
    ============================================================================ */
@@ -30,6 +34,14 @@ USE tecnocontrol_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
+-- Tablas dependientes de cotizaciones, servicios y ordenes.
+DROP TABLE IF EXISTS cotizacion_detalle;
+DROP TABLE IF EXISTS cotizacion;
+DROP TABLE IF EXISTS orden_servicio_detalle;
+DROP TABLE IF EXISTS configuracion_taller;
+DROP TABLE IF EXISTS servicio;
+
+-- Tablas base.
 DROP TABLE IF EXISTS repuestos_cliente;
 DROP TABLE IF EXISTS historial_orden;
 DROP TABLE IF EXISTS servicio_tecnico;
@@ -139,7 +151,42 @@ CREATE TABLE cliente_vehiculo (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================================
--- 3. ORDENES DE SERVICIO Y ASIGNACION DE TECNICOS
+-- 3. CATALOGO DE SERVICIOS Y CONFIGURACION DEL TALLER
+-- ============================================================================
+
+-- Catalogo administrable: las horas estandar sirven como base para cotizar.
+CREATE TABLE servicio (
+    id_servicio INT NOT NULL AUTO_INCREMENT,
+    nombre VARCHAR(120) NOT NULL,
+    descripcion VARCHAR(500) DEFAULT NULL,
+    horas_estandar DECIMAL(6,2) NOT NULL,
+    activo TINYINT(1) NOT NULL DEFAULT 1,
+    fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_servicio),
+    CONSTRAINT uq_servicio_nombre UNIQUE (nombre),
+    CONSTRAINT chk_servicio_horas CHECK (horas_estandar > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Configuracion singleton: solo se permite el registro con id_configuracion = 1.
+CREATE TABLE configuracion_taller (
+    id_configuracion TINYINT NOT NULL,
+    tarifa_hora DECIMAL(12,2) NOT NULL,
+    fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    actualizado_por INT DEFAULT NULL,
+    PRIMARY KEY (id_configuracion),
+    CONSTRAINT chk_configuracion_unica CHECK (id_configuracion = 1),
+    CONSTRAINT chk_tarifa_hora CHECK (tarifa_hora > 0),
+    CONSTRAINT fk_configuracion_usuario
+        FOREIGN KEY (actualizado_por) REFERENCES usuarios (id_usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Tarifa inicial del taller: el administrador podra modificarla desde el sistema.
+INSERT INTO configuracion_taller (id_configuracion, tarifa_hora)
+VALUES (1, 60000.00);
+
+-- ============================================================================
+-- 4. ORDENES DE SERVICIO Y ASIGNACION DE TECNICOS
 -- ============================================================================
 
 CREATE TABLE orden_servicio (
@@ -152,6 +199,9 @@ CREATE TABLE orden_servicio (
     trabajo_realizado TEXT DEFAULT NULL,
     repuestos_aportados TEXT DEFAULT NULL,
     precio_mano_obra DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+    -- El backend debe establecer 1 al crear ordenes que requieren cotizacion.
+    -- DEFAULT 0 conserva compatibilidad con ordenes anteriores en migraciones.
+    cotizacion_requerida TINYINT(1) NOT NULL DEFAULT 0,
     fecha_anulacion DATETIME DEFAULT NULL,
     motivo_anulacion TEXT DEFAULT NULL,
     observaciones VARCHAR(500) DEFAULT NULL,
@@ -203,7 +253,92 @@ CREATE TABLE servicio_tecnico (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================================
--- 4. HISTORIAL Y REPUESTOS APORTADOS POR EL CLIENTE
+-- 5. DETALLE DE MANO DE OBRA Y COTIZACIONES
+-- ============================================================================
+
+-- Detalle de mano de obra asociado a la orden. Conserva la tarifa aplicada.
+CREATE TABLE orden_servicio_detalle (
+    id_detalle INT NOT NULL AUTO_INCREMENT,
+    id_orden_serv INT NOT NULL,
+    id_servicio INT DEFAULT NULL,
+    nombre_servicio VARCHAR(120) NOT NULL,
+    cantidad DECIMAL(8,2) NOT NULL DEFAULT 1.00,
+    horas_estandar DECIMAL(6,2) NOT NULL,
+    tarifa_hora DECIMAL(12,2) NOT NULL,
+    subtotal_mano_obra DECIMAL(12,2) NOT NULL,
+    fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_detalle),
+    KEY idx_orden_detalle_orden (id_orden_serv),
+    KEY idx_orden_detalle_servicio (id_servicio),
+    CONSTRAINT chk_detalle_cantidad CHECK (cantidad > 0),
+    CONSTRAINT chk_detalle_horas CHECK (horas_estandar > 0),
+    CONSTRAINT chk_detalle_tarifa CHECK (tarifa_hora > 0),
+    CONSTRAINT chk_detalle_subtotal CHECK (subtotal_mano_obra >= 0),
+    CONSTRAINT fk_detalle_orden
+        FOREIGN KEY (id_orden_serv) REFERENCES orden_servicio (id_orden_serv),
+    CONSTRAINT fk_detalle_servicio
+        FOREIGN KEY (id_servicio) REFERENCES servicio (id_servicio) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Cada cotizacion conserva la tarifa y el total vigentes al momento de crearla.
+CREATE TABLE cotizacion (
+    id_cotizacion INT NOT NULL AUTO_INCREMENT,
+    id_orden_serv INT NOT NULL,
+    numero_version INT NOT NULL,
+    tipo ENUM('INICIAL', 'ADICIONAL') NOT NULL DEFAULT 'INICIAL',
+    estado ENUM('PENDIENTE_APROBACION', 'APROBADA', 'RECHAZADA') NOT NULL DEFAULT 'PENDIENTE_APROBACION',
+    tarifa_hora DECIMAL(12,2) NOT NULL,
+    total_mano_obra DECIMAL(12,2) NOT NULL,
+    observaciones TEXT DEFAULT NULL,
+    creado_por INT DEFAULT NULL,
+    fecha_creacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fecha_respuesta DATETIME DEFAULT NULL,
+    respondido_por INT DEFAULT NULL,
+    observacion_respuesta VARCHAR(500) DEFAULT NULL,
+    PRIMARY KEY (id_cotizacion),
+    CONSTRAINT uq_cotizacion_version UNIQUE (id_orden_serv, numero_version),
+    KEY idx_cotizacion_orden_estado (id_orden_serv, estado),
+    CONSTRAINT chk_cotizacion_version CHECK (numero_version > 0),
+    CONSTRAINT chk_cotizacion_tarifa CHECK (tarifa_hora > 0),
+    CONSTRAINT chk_cotizacion_total CHECK (total_mano_obra >= 0),
+    CONSTRAINT fk_cotizacion_orden FOREIGN KEY (id_orden_serv)
+        REFERENCES orden_servicio (id_orden_serv),
+    CONSTRAINT fk_cotizacion_creador FOREIGN KEY (creado_por)
+        REFERENCES usuarios (id_usuario),
+    CONSTRAINT fk_cotizacion_respondedor FOREIGN KEY (respondido_por)
+        REFERENCES usuarios (id_usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Los nombres, horas y tarifas se guardan como fotografia historica de la cotizacion.
+CREATE TABLE cotizacion_detalle (
+    id_cotizacion_detalle INT NOT NULL AUTO_INCREMENT,
+    id_cotizacion INT NOT NULL,
+    id_servicio INT DEFAULT NULL,
+    nombre_servicio VARCHAR(120) NOT NULL,
+    descripcion VARCHAR(500) DEFAULT NULL,
+    cantidad DECIMAL(8,2) NOT NULL DEFAULT 1.00,
+    horas_estandar DECIMAL(6,2) NOT NULL,
+    tarifa_hora DECIMAL(12,2) NOT NULL,
+    subtotal_mano_obra DECIMAL(12,2) NOT NULL,
+    fecha_registro DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_cotizacion_detalle),
+    KEY idx_cotizacion_detalle_cotizacion (id_cotizacion),
+    KEY idx_cotizacion_detalle_servicio (id_servicio),
+    CONSTRAINT chk_cotizacion_detalle_cantidad CHECK (cantidad > 0),
+    CONSTRAINT chk_cotizacion_detalle_horas CHECK (horas_estandar > 0),
+    CONSTRAINT chk_cotizacion_detalle_tarifa CHECK (tarifa_hora > 0),
+    CONSTRAINT chk_cotizacion_detalle_subtotal CHECK (subtotal_mano_obra >= 0),
+    CONSTRAINT fk_cotizacion_detalle_cotizacion FOREIGN KEY (id_cotizacion)
+        REFERENCES cotizacion (id_cotizacion) ON DELETE CASCADE,
+    CONSTRAINT fk_cotizacion_detalle_servicio FOREIGN KEY (id_servicio)
+        REFERENCES servicio (id_servicio) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- historial_orden utiliza OBSERVACION para registrar envio, aprobacion o
+-- rechazo de la cotizacion sin modificar el ENUM ni el ciclo de vida de la orden.
+
+-- ============================================================================
+-- 6. HISTORIAL Y REPUESTOS APORTADOS POR EL CLIENTE
 -- ============================================================================
 
 CREATE TABLE historial_orden (
@@ -243,7 +378,7 @@ CREATE TABLE repuestos_cliente (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- ============================================================================
--- 5. REGLAS DE NEGOCIO PARA ASIGNACIONES DE TECNICOS
+-- 7. REGLAS DE NEGOCIO PARA ASIGNACIONES DE TECNICOS
 -- ============================================================================
 
 DELIMITER $$
@@ -317,13 +452,18 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- 6. COMPROBACION RAPIDA DE INSTALACION
+-- 8. COMPROBACION RAPIDA DE INSTALACION
 -- ============================================================================
 
 SHOW TABLES;
 
 SELECT id_rol, nombre_rol FROM rol ORDER BY id_rol;
 SELECT id_estado, estado FROM estado_servicio ORDER BY id_estado;
+SELECT id_configuracion, tarifa_hora, fecha_actualizacion FROM configuracion_taller;
+SELECT id_servicio, nombre, horas_estandar, activo FROM servicio ORDER BY id_servicio;
+SELECT id_orden_serv, cotizacion_requerida FROM orden_servicio ORDER BY id_orden_serv;
+SELECT id_cotizacion, id_orden_serv, numero_version, tipo, estado
+FROM cotizacion ORDER BY id_cotizacion;
 
 -- El administrador inicial sera generado por el backend al iniciar el servidor.
 -- ============================================================================

@@ -10,6 +10,10 @@ router.get('/:id/detalle', controller.consultarDetalleOrden);
 router.post('/:id/observaciones', controller.agregarObservacion);
 router.post('/:id/repuestos-cliente', controller.agregarRepuestoCliente);
 
+// Cotización de mano de obra durante el diagnóstico.
+router.post('/:id/cotizacion', requireRole('Administrador', 'Recepcionista', 'Técnico'), controller.crearCotizacion);
+router.patch('/:id/cotizacion/:idCotizacion/respuesta', requireRole('Administrador', 'Recepcionista'), controller.responderCotizacion);
+
 // Administrador y Recepcionista pueden registrar órdenes.
 router.post('/', requireRole('Administrador', 'Recepcionista'), controller.crearOrden);
 
