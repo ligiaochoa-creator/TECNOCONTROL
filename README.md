@@ -84,11 +84,9 @@ Cada integrante debe tener acceso al repositorio privado y trabajar en su propia
 Desde PowerShell o una terminal:
 
 ```powershell
-git clone -b develop <URL_DEL_REPOSITORIO>
+git clone -b develop --single-branch https://github.com/ligiaochoa-creator/TECNOCONTROL.git
 cd TECNOCONTROL
 ```
-
-Sustituye `<URL_DEL_REPOSITORIO>` por la dirección HTTPS del repositorio privado, disponible en GitHub mediante **Code > HTTPS**.
 
 ### 6.2. Cambiar a la rama personal
 
