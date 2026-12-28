@@ -1,2 +1,0 @@
--- TECNOCONTROL: datos ficticios para pruebas y demostraciones.
--- TODO: agregar datos de prueba sin información real o sensible.

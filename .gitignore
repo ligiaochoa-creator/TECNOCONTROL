@@ -27,3 +27,10 @@ Thumbs.db
 *.tmp
 *.swp
 /database
+
+# Respaldos históricos de la base de datos
+/database/backup/
+
+# Firebase local
+.firebase/
+firebase-debug.log
